@@ -6974,14 +6974,17 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
                 const init=await fetch(endpoint,{method:old?'PATCH':'POST',headers:{Authorization:'Bearer '+driveAccessToken,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':file.type||'video/mp4','X-Upload-Content-Length':String(file.size)},body:JSON.stringify(meta)});
                 if(!init.ok)throw Error('Drive feltöltés indítása sikertelen ('+init.status+').');
                 const session=init.headers.get('Location');if(!session)throw Error('A Drive nem adott feltöltési munkamenetet.');
-                const chunkSize=8*1024*1024;let uploaded=0;
+                const chunkSize=8*1024*1024;let uploaded=0,uploadedFileId=old?.id||'';
                 while(uploaded<file.size){
                     const end=Math.min(uploaded+chunkSize,file.size);
                     const response=await fetch(session,{method:'PUT',headers:{'Authorization':'Bearer '+driveAccessToken,'Content-Range':'bytes '+uploaded+'-'+(end-1)+'/'+file.size,'Content-Type':file.type||'application/octet-stream'},body:file.slice(uploaded,end)});
                     if(response.status!==308&&!response.ok)throw Error('Drive feltöltési hiba ('+response.status+').');
+                    if(response.ok){const result=await response.json();uploadedFileId=result.id||uploadedFileId;}
                     uploaded=end;
                     if(status)status.textContent='Google Drive feltöltés: '+Math.round(uploaded/file.size*100)+'% – '+file.name;
                 }
+                if(!uploadedFileId)throw Error('A Drive nem adta vissza a feltöltött videó azonosítóját.');
+                if(clipProjectId===projectId){clipProjectDriveFileId=uploadedFileId;clipSave();}
                 if(status)status.textContent='Google Drive-ra mentve: '+file.name;
             }finally{clipDriveUploading.delete(projectId);}
         }
@@ -7159,7 +7162,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
             clearTimeout(clipSaveTimer);
             clipSaveTimer=setTimeout(async()=>{
                 if(!cloudClient||!cloudUser){if(status)status.textContent='Helyben mentve (felhőhöz jelentkezz be)';return;}
-                const {error}=await cloudClient.from('video_clip_projects').upsert({id:p.id,user_id:cloudUser.id,title:p.title,match_data:{...(p.match||{}),_clipSelectedSides:p.selectedSides},clips:p.clips,video_name:p.videoName,updated_at:p.updatedAt},{onConflict:'id'});
+                const {error}=await cloudClient.from('video_clip_projects').upsert({id:p.id,user_id:cloudUser.id,title:p.title,match_data:{...(p.match||{}),_clipSelectedSides:p.selectedSides,_clipDriveFileId:p.driveFileId||null,_clipAgeGroup:p.ageGroup||'U18'},clips:p.clips,video_name:p.videoName,updated_at:p.updatedAt},{onConflict:'id'});
                 if(status&&clipProjectId===p.id)status.textContent=error?'Helyben mentve; felhőhiba: '+error.message:'Felhőbe mentve';
             },500);
         }
@@ -7171,7 +7174,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
                 const {data,error}=await cloudClient.from('video_clip_projects').select('id,title,match_data,clips,video_name,updated_at').order('updated_at',{ascending:false});
                 if(error)box.textContent='Felhőhiba: '+error.message;
                 else for(const p of data||[]){
-                    const cloud={id:p.id,title:p.title,match:p.match_data,clips:p.clips,videoName:p.video_name,selectedSides:p.match_data?._clipSelectedSides,updatedAt:p.updated_at};
+                    const cloud={id:p.id,title:p.title,match:p.match_data,clips:p.clips,videoName:p.video_name,driveFileId:p.match_data?._clipDriveFileId||'',ageGroup:p.match_data?._clipAgeGroup||'U18',selectedSides:p.match_data?._clipSelectedSides,updatedAt:p.updated_at};
                     if(!merged.has(p.id)||new Date(cloud.updatedAt)>new Date(merged.get(p.id).updatedAt))merged.set(p.id,cloud);
                 }
             }
