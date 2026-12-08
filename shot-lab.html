@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KéziStat – 3D Shot Lab</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b1116;color:#edf4f5;font:15px system-ui,sans-serif}main{max-width:1300px;margin:auto;padding:22px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}h1{font-size:25px;margin:0;letter-spacing:1px}small,.muted{color:#a1b1bf}a{color:#80e6bc;text-decoration:none}.layout{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:20px;align-items:start}.panel{background:#121c24;border:1px solid #293845;border-radius:14px;padding:17px}label{display:block;color:#a8b8c5;font-size:12px;margin:13px 0 5px}select,button,input{font:inherit}select,button{background:#192733;color:#eaf1f5;border:1px solid #394957;border-radius:8px;padding:10px;max-width:100%}select{width:100%}button{cursor:pointer}button:disabled,select:disabled{opacity:.5;cursor:default}.primary{background:#1cd88a;color:#08170f;border-color:#1cd88a;font-weight:700}.buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}input[type=range]{width:100%;accent-color:#1cd88a}canvas{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain;background:#080c10;border-radius:12px}.stage{display:grid;place-items:center;min-width:0}.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin-top:14px}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.notice{font-size:12px;line-height:1.55;color:#b9c9d2;margin-top:14px}.status{min-height:42px;font-size:12px;color:#b9c9d2;margin-top:12px;overflow-wrap:anywhere}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #1cd88a;outline-offset:2px}@media(max-width:730px){main{padding:12px}.layout{grid-template-columns:1fr}.stage{grid-row:1}canvas{max-height:65vh}}
+body{background:radial-gradient(ellipse at 75% 15%,#192225,#080c10 70%)}.panel{background:linear-gradient(145deg,#172226,#0f171d);border-color:#344345;box-shadow:0 12px 40px #0005}h1{letter-spacing:2px;color:#eee6d4}header small{letter-spacing:1.3px;color:#c5ab7c}.stage{background:#080b10;border:1px solid #293638;border-radius:16px;padding:12px;box-shadow:0 15px 50px #0006}select,button{background:#162328;border-color:#354346}.primary{background:#52e6a5;border-color:#52e6a5}.notice{border-top:1px solid #344345;padding-top:12px}canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}canvas:focus-visible{outline:2px solid #52e6a5;outline-offset:3px}.camera-help{font-size:12px;color:#a8b8b5;line-height:1.55;margin:9px 0 0}</style></head><body><main><header><div><h1>3D SHOT LAB</h1><small>KÉZISTAT / LÖVÉSVIZUALIZÁCIÓ</small></div><a href="./index.html">← Vissza a KéziStatba</a></header><div class="layout"><section class="panel"><div id="source" class="muted"></div><label for="team">Csapat</label><select id="team"></select><label for="player">Játékos</label><select id="player"></select><label for="match">Mérkőzés</label><select id="match"></select><label for="outcome">Lövéseredmény</label><select id="outcome"><option value="">Minden eredmény</option></select><label for="duration">Animáció hossza</label><select id="duration"><option value="10">10 mp</option><option value="20" selected>20 mp</option><option value="30">30 mp</option><option value="45">45 mp</option></select><label for="format">Videóformátum (képarány)</label><select id="format"><option value="portrait">Álló 9:16</option><option value="landscape">Fekvő 16:9</option></select><label for="camera">Kamera</label><select id="camera"><option value="orbit">Ferde, mozgó (filmszerű)</option><option value="fixed">Ferde, fix kamera</option><option value="wide">Ferde, teljes félpálya</option><option value="front">Szemből, szimmetrikus</option><option value="manual">Szabad kamera · 360°</option></select><div class="buttons"><button id="camReset" type="button">Kamera alaphelyzet</button><button id="camNear" type="button" aria-label="Közelítés">＋</button><button id="camFar" type="button" aria-label="Távolítás">−</button></div><p class="camera-help">Húzd a pályát a forgatáshoz és döntéshez. Görgő vagy kétujjas csippentés: zoom. Nyilak: forgatás, +/−: zoom. Felvétel közben is működik. A nagyítás határa automatikusan védi a kaput és a lövési területet a levágástól.</p><div class="buttons"><button id="play" class="primary">▶ Lejátszás</button><button id="reset">Újrakezdés</button></div><label for="progress">Idővonal</label><input id="progress" type="range" min="0" max="1000" value="0" step="1"><div class="buttons"><button id="export">Videó mentése</button><button id="png">Kép mentése</button></div><div class="buttons"><button id="import">JSON megnyitása</button><button id="demo">Mintaadatok</button><button id="local">Saját adatok</button></div><input id="file" type="file" hidden accept=".json,application/json"><div class="legend"><span><i style="background:#46efb0"></i>Gól</span><span><i style="background:#ff676b"></i>Védett</span><span><i style="background:#ffcc66"></i>Kapufa</span><span><i style="background:#d2e0eb"></i>Mellé/fölé</span><span><i style="background:#a6a0d8"></i>Egyéb</span></div><p class="notice">A lövések valós eseményeiből, a rögzített zónák alapján számított pontok és modellezett labdaívek. Nem videós labdakövetés. Hiányzó indulási vagy kapuzóna esetén nem rajzolunk ki kitalált röppályát. Az eredmény a számlálóban továbbra is szerepel. A jobb felső kaputérkép a befejezett, kapuzónával rögzített gólokat gyűjti; a zöld szín és a szám a találatok számát mutatja. Az oldal csak olvassa a helyi adatokat.</p><div id="status" role="status" class="status"></div></section><section class="stage"><canvas id="canvas" tabindex="0" width="1080" height="1920" aria-label="Animált kézilabda lövéstérkép"></canvas></section></div></main><script>
+'use strict';
+const $=id=>document.getElementById(id),cv=$('canvas'),ctx=cv.getContext('2d');
+const norm=v=>String(v??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const colors={goal:'#46efb0',save:'#ff676b',post:'#ffcc66',miss:'#d2e0eb',other:'#a6a0d8'};
+function kind(v){const n=norm(v);return n==='gol'?'goal':n.includes('ved')?'save':n.includes('kapufa')?'post':n.includes('melle')||n.includes('fole')?'miss':'other'}
+function random(key){let h=2166136261;for(const c of String(key)){h=Math.imul(h^c.charCodeAt(0),16777619)}return (h>>>0)/4294967296}
+function startPoint(e,key){const z=norm(e.shotZone),w=norm(e.shotWing),f=norm(e.detailsFrom),finish=norm(e.shotFinish||e.detailsFrom),pos=norm(e.playerPosition),r=random(key+'x')-.5,q=random(key+'y')-.5;let x,y;
+ if(w.includes('szel')||(!z&&f.includes('szel'))){x=(w.includes('szel')?w:f).includes('bal')?-8.1:8.1;y=3.0;}
+ else if(z){x=z.includes('bal')?-4.5:z.includes('jobb')?4.5:0;y=/9[–-]11/.test(z)?10:7.7;}
+ else if(finish.includes('7 meter')||finish==='7m'){x=0;y=7;}
+ else if(finish.includes('beallo')){x=0;y=6.4;}
+ else if(finish.includes('atlov')||finish.includes('betor')||f.includes('iranyito')||f.includes('atlov')){const side=f.includes('bal')||f.includes('jobb')?f:pos;x=side.includes('bal')?-4.2:side.includes('jobb')?4.2:0;y=finish.includes('betor')?7:10;}
+ else if(finish.includes('inditas')||finish.includes('lerohanas')){x=0;y=7.1;}
+ else return null;
+ const wing=Math.abs(x)>7,seven=finish.includes('7 meter')||finish==='7m';x+=seven?0:r*(wing?.7:2.0);y+=seven?0:q*(wing?.7:1.3);
+ // Keep non-wing release points outside the 6 m area on the floor.
+ if(!wing&&!seven){const minY=Math.sqrt(Math.max(0,36-Math.max(0,Math.abs(x)-1.5)**2));y=Math.max(y,minY+.15);}
+ const height=norm(e.shotType).includes('felug')?2.45:norm(e.shotType).includes('also')?1.1:1.9;
+ return [-x,y,height];
+}
+function endPoint(e,key){const n=norm(e.detailsTo),r=random(key+'tx')-.5,q=random(key+'tz')-.5;
+ if(!n)return null;
+ if(n.includes('kapufa'))return [n.includes('bal')?1.5:n.includes('jobb')?-1.5:r*2.7,0,n.includes('felso')?2:1+q*1.6];
+ if(n.includes('melle'))return [n.includes('bal')?2.2:-2.2,0,1+q*1.2];
+ if(n.includes('fole'))return [r*2.8,0,2.5];
+ if(!['bal felso','kozep felso','jobb felso','bal felmagas','kozep','jobb felmagas','bal also','kozep also','jobb also'].includes(n))return null;
+ return [(n.includes('bal')?1:n.includes('jobb')?-1:0)+r*.64,0,(n.includes('felso')?1.67:n.includes('also')?.33:1)+q*.40];
+}
+function extract(database){const rows=[];for(const [mi,m] of (Array.isArray(database?.matches)?database.matches:[]).entries()){if(!m||typeof m!=='object')continue;
+ for(const [ei,e] of (Array.isArray(m.events)?m.events:[]).entries()){if(!e||e.group!=='shot'||!['home','away'].includes(e.team))continue;
+ const team=String((e.team==='home'?m.homeName:m.awayName)||'Névtelen csapat'),roster=(e.team==='home'?m.homeRoster:m.awayRoster)||[],p=Array.isArray(roster)?roster.find(a=>a&&String(a.num)===String(e.playerNum)):null,name=String(e.playerName||p?.name||('Mezszám '+(e.playerNum??'?'))),key=String(m.id||mi)+':'+String(e.id||ei)+':'+ei,result=String(e.result||'Nem jelölt'),a=startPoint(e,key),b=endPoint(e,key);
+ rows.push({team,name,player:norm(name),num:String(e.playerNum??p?.num??''),match:String(mi),label:[m.date,m.matchName||[m.homeName,m.awayName].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')||('Mérkőzés '+(mi+1)),date:String(m.date||''),period:Number(e.period)||0,sec:Number(e.seconds)||0,ei,result,from:String(e.shotWing||e.shotZone||e.detailsFrom||e.shotFinish||''),k:kind(result),a,b});
+ }}return rows.sort((a,b)=>a.date.localeCompare(b.date)||Number(a.match)-Number(b.match)||a.period-b.period||a.sec-b.sec||b.ei-a.ei)}
+function demoData(){const zones=['Bal átlövő · 9–11 m','Közép · 9–11 m','Jobb átlövő · 9–11 m','Bal átlövő · 6–9 m','Közép · 6–9 m','Jobb átlövő · 6–9 m'],targets=['Bal felső','Közép felső','Jobb felső','Bal félmagas','Közép','Jobb félmagas','Bal alsó','Közép alsó','Jobb alsó'];return {matches:[0,1,2].map(m=>({id:'demo'+m,date:'2026-11-0'+(m+1),homeName:'Minta csapat',awayName:'Minta ellenfél',events:Array.from({length:60},(_,i)=>{const j=m*60+i,r=random('r'+j),result=r<.66?'Gól':r<.84?'Védett':r<.91?'Kapufa':'Mellé';return {id:'d'+j,team:'home',group:'shot',playerName:i%3===0?'Minta játékos B':'Minta játékos A',playerNum:i%3===0?8:14,period:i<30?1:2,seconds:i*60,shotZone:zones[Math.floor(random('z'+j)*6)],shotWing:i%9===0?'Bal szél':i%13===0?'Jobb szél':'',detailsTo:result==='Kapufa'?'Felső kapufa':result==='Mellé'?(i%2?'Bal mellé':'Jobb mellé'):targets[Math.floor(random('t'+j)*9)],shotType:'Felugrás',result}})}))}}
+let all=[],shots=[],sourceName='',isDemo=false,t=0,playing=false,last=0,raf=0,recorder=null,recording=false,photoMode=false;
+function options(id,values,first){const el=$(id),old=el.value;el.replaceChildren();if(first!==null)el.add(new Option(first,''));for(const [v,label] of values)el.add(new Option(label,v));if([...el.options].some(o=>o.value===old))el.value=old}
+function unique(list){return [...new Map(list).entries()].sort((a,b)=>a[1].localeCompare(b[1],'hu'))}
+function status(s){$('status').textContent=s}
+function install(db,label,demo=false){if(recording)return;all=extract(db);sourceName=label;isDemo=demo;$('source').textContent=label+' · '+all.length+' lövés';options('team',unique(all.map(s=>[s.team,s.team])),null);rebuildTeam();status(all.length?'Adatok betöltve.':'Nincs archivált lövés. Válassz JSON-mentést vagy mintaadatokat.')}
+function rebuildTeam(){const a=all.filter(s=>s.team===$('team').value);options('player',unique(a.map(s=>[s.player,s.name])),'Teljes csapat');options('match',unique(a.map(s=>[s.match,s.label])),'Összes mérkőzés');rebuildResults()}
+function rebuildResults(){const a=all.filter(s=>s.team===$('team').value&&(!$('player').value||s.player===$('player').value)&&(!$('match').value||s.match===$('match').value));options('outcome',unique(a.map(s=>[s.result,s.result])),'Minden eredmény');filter()}
+function filter(){shots=all.filter(s=>s.team===$('team').value&&(!$('player').value||s.player===$('player').value)&&(!$('match').value||s.match===$('match').value)&&(!$('outcome').value||s.result===$('outcome').value));stop();t=0;update();const visible=shots.filter(s=>s.a&&s.b).length;status(shots.length+' lövés · '+visible+' teljes röppálya · '+(shots.length-visible)+' hiányos zónájú lövés');$('export').disabled=!shots.length||!cv.captureStream||typeof MediaRecorder==='undefined';$('play').disabled=!shots.length}
+function local(){try{const raw=localStorage.getItem('handball_db');if(!raw){status('Ezen a címen nincs helyi KéziStat adatbázis. Importálj JSON-mentést.');return false}install(JSON.parse(raw),'Saját archivált adatok');return true}catch(e){status('A helyi adatok nem olvashatók.');return false}}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}function sub(a,b){return a.map((v,i)=>v-b[i])}function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}function unit(a){const d=Math.hypot(...a);return a.map(x=>x/d)}
+// Front-facing goal inset: same attacking-player left/right convention as the main court.
+function rounded(x,y,w,h,r,fill,stroke=null,lw=1){
+ ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}
+}
+function goalHeatmap(done,W,H,portrait,pulse){
+ const u=portrait?1:H/1080,boxW=(portrait?370:360)*u,boxH=(portrait?270:245)*u,x=W-48*u-boxW,y=48*u;
+ const h=(portrait?168:145)*u,w=h*1.5,ox=x+(boxW-w)/2,oy=y+47*u,cw=w/3,ch=h/3,counts=Array(9).fill(0),hits=[];let latest=null,total=0;
+ for(let i=0;i<done.length;i++){
+  const shot=done[i],b=shot.b;if(shot.k!=='goal')continue;total++;
+  if(!b||Math.abs(b[0])>=1.5||b[2]<=0||b[2]>=2)continue;
+  const px=clamp((1.5-b[0])/3,0,.99999),py=clamp((2-b[2])/2,0,.99999),zone=Math.floor(py*3)*3+Math.floor(px*3),hit={px,py,zone};
+  counts[zone]++;hits.push(hit);if(i===done.length-1)latest=hit;
+ }
+ ctx.save();ctx.globalAlpha=1;
+ ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=25*u;ctx.shadowOffsetY=8*u;
+ const bg=ctx.createLinearGradient(x,y,x+boxW,y+boxH);bg.addColorStop(0,'#1b2628');bg.addColorStop(1,'#0e161a');
+ rounded(x,y,boxW,boxH,17*u,bg,'#3b4b4c',u);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ ctx.fillStyle='#e7e9dc';ctx.font='700 '+(16*u)+'px system-ui,sans-serif';ctx.textBaseline='top';ctx.textAlign='left';ctx.fillText('KAPUTÉRKÉP',x+18*u,y+15*u);
+ ctx.fillStyle='#5af0ac';ctx.textAlign='right';ctx.font='700 '+(14*u)+'px system-ui,sans-serif';ctx.fillText(String(hits.length)+' GÓL',x+boxW-18*u,y+16*u);
+ ctx.fillStyle='#0a1417';ctx.fillRect(ox,oy,w,h);
+ // Fine net behind the accumulating heat map.
+ ctx.strokeStyle='#25363a';ctx.lineWidth=.6*u;
+ for(let i=1;i<18;i++){ctx.beginPath();ctx.moveTo(ox+w*i/18,oy);ctx.lineTo(ox+w*i/18,oy+h);ctx.stroke()}
+ for(let i=1;i<12;i++){ctx.beginPath();ctx.moveTo(ox,oy+h*i/12);ctx.lineTo(ox+w,oy+h*i/12);ctx.stroke()}
+ for(let i=0;i<9;i++){
+  const xx=ox+i%3*cw,yy=oy+Math.floor(i/3)*ch,n=counts[i];
+  if(n){const intensity=.14+.63*(1-Math.exp(-n/4));ctx.fillStyle='rgba(18,218,133,'+intensity+')';ctx.fillRect(xx+1,yy+1,cw-2,ch-2);}
+  ctx.strokeStyle='#647a75';ctx.lineWidth=.75*u;ctx.setLineDash([3*u,4*u]);ctx.strokeRect(xx,yy,cw,ch);ctx.setLineDash([]);
+ }
+ for(const hit of hits){ctx.fillStyle='rgba(170,255,214,.70)';ctx.beginPath();ctx.arc(ox+hit.px*w,oy+hit.py*h,2.1*u,0,Math.PI*2);ctx.fill()}
+ if(latest&&pulse>0){const xx=ox+latest.zone%3*cw,yy=oy+Math.floor(latest.zone/3)*ch,px=ox+latest.px*w,py=oy+latest.py*h;
+  ctx.fillStyle='rgba(116,255,174,'+(.22*pulse)+')';ctx.fillRect(xx+1,yy+1,cw-2,ch-2);
+  ctx.strokeStyle='rgba(157,255,206,'+pulse+')';ctx.lineWidth=2*u;ctx.shadowColor='#46efb0';ctx.shadowBlur=14*u;ctx.strokeRect(xx+1,yy+1,cw-2,ch-2);
+  ctx.beginPath();ctx.arc(px,py,(5+10*(1-pulse))*u,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;
+  ctx.fillStyle='#e5ffef';ctx.beginPath();ctx.arc(px,py,3.8*u,0,Math.PI*2);ctx.fill();
+ }
+ ctx.font='800 '+(18*u)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let i=0;i<9;i++)if(counts[i]){const xx=ox+(i%3+.5)*cw,yy=oy+(Math.floor(i/3)+.5)*ch;ctx.strokeStyle='#10231d';ctx.lineWidth=3*u;ctx.strokeText(String(counts[i]),xx,yy);ctx.fillStyle='#f6fff9';ctx.fillText(String(counts[i]),xx,yy)}
+ ctx.lineWidth=4*u;ctx.strokeStyle='#f6ead7';ctx.beginPath();ctx.moveTo(ox,oy+h);ctx.lineTo(ox,oy);ctx.lineTo(ox+w,oy);ctx.lineTo(ox+w,oy+h);ctx.stroke();
+ ctx.strokeStyle='#b84a48';for(let i=0;i<12;i+=2){ctx.beginPath();ctx.moveTo(ox+w*i/12,oy);ctx.lineTo(ox+w*(i+1)/12,oy);ctx.stroke()}for(const xx of [ox,ox+w])for(let i=0;i<8;i+=2){ctx.beginPath();ctx.moveTo(xx,oy+h*i/8);ctx.lineTo(xx,oy+h*(i+1)/8);ctx.stroke()}
+ ctx.fillStyle='#a5bab4';ctx.font='500 '+(12*u)+'px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(hits.length+' / '+total+' gól helye ismert',x+18*u,y+boxH-28*u);ctx.restore();
+}
+let manualView={angle:.48,elevation:Math.atan2(20,29),zoom:1};
+let manualActive=false;
+function cameraPose(progress,mode){
+ const base=mode==='front'?0:mode==='wide'?.50:mode==='fixed'?.48:.48+.085*Math.sin(progress*Math.PI*2-.5);
+ return manualActive||mode==='manual'?{...manualView}:{angle:base,elevation:Math.atan2(20,29),zoom:mode==='wide'?.91:1};
+}
+function activateManual(){if(!manualActive){manualView=cameraPose(t,$('camera').value);manualActive=true;$('camera').value='manual'}}
+function moveCamera(dx,dy){activateManual();manualView.angle=((manualView.angle-dx*.008+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;manualView.elevation=clamp(manualView.elevation+dy*.006,.22,1.35);update()}
+function zoomCamera(factor){activateManual();manualView.zoom=clamp(manualView.zoom*factor,.65,1.65);update()}
+function resetCamera(){manualActive=false;manualView={angle:.48,elevation:Math.atan2(20,29),zoom:1};$('camera').value='orbit';update()}
+function bindCamera(){
+ const pointers=new Map();
+ let previous=null;
+ const gesture=()=>{const p=[...pointers.values()];return p.length>=2?{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),n:2}:p.length?{...p[0],n:1,d:0}:null};
+ cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();cv.focus({preventScroll:true});cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previous=gesture()});
+ cv.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;e.preventDefault();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture();if(previous&&g&&previous.n===g.n){if(g.n===2&&previous.d>5&&g.d>5){activateManual();manualView.zoom=clamp(manualView.zoom*g.d/previous.d,.65,1.65);update()}else if(g.n===1)moveCamera(g.x-previous.x,g.y-previous.y)}previous=g});
+ const release=e=>{pointers.delete(e.pointerId);previous=gesture()};
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(event,release);
+ cv.addEventListener('wheel',e=>{e.preventDefault();zoomCamera(Math.exp(-clamp(e.deltaY,-150,150)*.002))},{passive:false});
+ cv.addEventListener('keydown',e=>{const key=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','Home'].includes(key))return;e.preventDefault();if(key==='ArrowLeft')moveCamera(-18,0);else if(key==='ArrowRight')moveCamera(18,0);else if(key==='ArrowUp')moveCamera(0,-18);else if(key==='ArrowDown')moveCamera(0,18);else if(key==='Home')resetCamera();else zoomCamera(key==='-'?1/1.12:1.12)});
+ $('camReset').onclick=resetCamera;$('camNear').onclick=()=>zoomCamera(1.12);$('camFar').onclick=()=>zoomCamera(1/1.12);
+}
+function renderer(progress){
+ const W=cv.width,H=cv.height,portrait=W<H,u=portrait?1:H/1080,mode=$('camera').value;
+ const pose=cameraPose(progress,mode),angle=pose.angle,radius=Math.hypot(29,20),horizontal=radius*Math.cos(pose.elevation);
+ const target=[0,7.7,0],eye=[Math.sin(angle)*horizontal,7.7+Math.cos(angle)*horizontal,radius*Math.sin(pose.elevation)],forward=unit(sub(target,eye)),right=unit(cross(forward,[0,0,1])),up=cross(right,forward);
+ const raw=p=>{const d=sub(p,eye),depth=dot(d,forward);return [dot(d,right)/depth,-dot(d,up)/depth]};
+ // Keep the goal, both wings and every recorded shot inside the visible stage.
+ const corners=[[-10,0,0],[10,0,0],[10,20,0],[-10,20,0]];
+ const stage=portrait?{x:42,y:475,w:W-84,h:H-635}:{x:W*.34,y:280,w:W*.66-45,h:H-390};
+ const box=points=>{const p=points.map(raw);return {loX:Math.min(...p.map(v=>v[0])),hiX:Math.max(...p.map(v=>v[0])),loY:Math.min(...p.map(v=>v[1])),hiY:Math.max(...p.map(v=>v[1]))}};
+ const prism=(x0,x1,y0,y1,z0,z1)=>{const a=[];for(const x of [x0,x1])for(const y of [y0,y1])for(const z of [z0,z1])a.push([x,y,z]);return a};
+ // Full court framing at normal zoom; at higher zoom only the unused rear court may crop.
+ const whole=box([...prism(-10,10,0,20,-.3,0),...prism(-1.6,1.6,-1.15,0,0,2.1)]);
+ const essentials=[...prism(-10,10,0,11.4,0,0),...prism(-2.6,2.6,-1.15,0,0,2.8),[8.6,4,.03],[-8.6,4,.03]];
+ for(const shot of shots){if(shot.a)essentials.push(shot.a,[shot.a[0],shot.a[1],0]);if(shot.b)essentials.push(shot.b);if(shot.a&&shot.b)essentials.push([(shot.a[0]+shot.b[0])/2,(shot.a[1]+shot.b[1])/2,(shot.a[2]+shot.b[2])/2+.24+.035*shot.a[1]])}
+ const focus=box(essentials),pad=portrait?48:46,availableW=stage.w-2*pad,availableH=stage.h-2*pad;
+ const fitScale=q=>Math.min(availableW/Math.max(1e-6,q.hiX-q.loX),availableH/Math.max(1e-6,q.hiY-q.loY));
+ const focal=Math.min(fitScale(whole)*pose.zoom,fitScale(focus));
+ const midX=stage.x+stage.w/2,midY=stage.y+stage.h/2,blend=clamp((pose.zoom-1)/.4,0,1);
+ const desiredX=midX-focal*((whole.loX+whole.hiX)*(1-blend)+(focus.loX+focus.hiX)*blend)/2;
+ const desiredY=midY-focal*((whole.loY+whole.hiY)*(1-blend)+(focus.loY+focus.hiY)*blend)/2;
+ const cx=clamp(desiredX,stage.x+pad-focus.loX*focal,stage.x+stage.w-pad-focus.hiX*focal);
+ const cy=clamp(desiredY,stage.y+pad-focus.loY*focal,stage.y+stage.h-pad-focus.hiY*focal);
+ const project=p=>{const q=raw(p);return [cx+q[0]*focal,cy+q[1]*focal]};
+ const path=(pts,color,width=1,close=false,fill=null,dash=[])=>{if(!pts.length)return;ctx.beginPath();pts.forEach((p,i)=>{const [x,y]=project(p);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});if(close)ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(color){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])}};
+ const point=(p,color,r)=>{const [x,y]=project(p);ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()};
+ function glowPoint(p,color,r,opacity=1){const [x,y]=project(p),g=ctx.createRadialGradient(x,y,0,x,y,r*3.6);g.addColorStop(0,color);g.addColorStop(.28,color+'88');g.addColorStop(1,color+'00');ctx.globalAlpha=opacity;ctx.fillStyle=g;ctx.fillRect(x-r*3.6,y-r*3.6,r*7.2,r*7.2);point(p,'#fff9e8',r*.55);ctx.globalAlpha=1}
+ ctx.fillStyle='#080b10';ctx.fillRect(0,0,W,H);
+ const bg=ctx.createRadialGradient(stage.x+stage.w*.55,stage.y+stage.h*.35,0,stage.x+stage.w*.55,stage.y+stage.h*.35,Math.max(W,H)*.65);bg.addColorStop(0,'#302b25');bg.addColorStop(.5,'#11191e');bg.addColorStop(1,'#080b10');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ ctx.save();ctx.beginPath();ctx.rect(stage.x-15,stage.y-30,stage.w+30,stage.h+65);ctx.clip();ctx.lineCap='round';ctx.lineJoin='round';
+ const bottom=corners.map(p=>[p[0],p[1],-.3]);
+ ctx.shadowColor='#000000';ctx.shadowBlur=40*u;ctx.shadowOffsetY=20*u;path(bottom,null,1,true,'#100d0b');ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ path([corners[1],corners[2],bottom[2],bottom[1]],null,1,true,'#382619');
+ path([corners[2],corners[3],bottom[3],bottom[2]],null,1,true,'#261c16');
+ const floor=ctx.createLinearGradient(0,stage.y,0,stage.y+stage.h);floor.addColorStop(0,'#b78350');floor.addColorStop(.45,'#8e623b');floor.addColorStop(1,'#523722');
+ path(corners,null,1,true,floor);
+ // Deterministic staggered parquet planks; texture remains stable during camera motion.
+ for(let i=0;i<40;i++){const x=-10+i*.5,offset=random('offset'+i)*2.8;for(let j=-1;j<8;j++){const y=Math.max(0,j*2.8+offset),y2=Math.min(20,(j+1)*2.8+offset);if(y2<=y)continue;
+ const tone=random('wood'+i+':'+j),fill=tone>.5?'rgba(255,215,156,'+(.025+tone*.08)+')':'rgba(34,17,7,'+(.025+(1-tone)*.10)+')';
+ path([[x,y,.004],[x+.49,y,.004],[x+.49,y2,.004],[x,y2,.004]],null,1,true,fill);
+ path([[x,y2,.006],[x+.49,y2,.006]],'rgba(45,24,10,.23)',.5*u);
+ }path([[x,0,.007],[x,20,.007]],'rgba(46,27,15,.19)',.65*u)}
+ // Local spotlight clipped to the floor, followed by regulation markings.
+ ctx.save();ctx.beginPath();corners.forEach((p,i)=>{const q=project(p);i?ctx.lineTo(...q):ctx.moveTo(...q)});ctx.closePath();ctx.clip();const spot=project([0,5,0]),sg=ctx.createRadialGradient(spot[0],spot[1],0,spot[0],spot[1],stage.w*.56);sg.addColorStop(0,'rgba(255,221,167,.26)');sg.addColorStop(.6,'rgba(255,221,167,.04)');sg.addColorStop(1,'rgba(0,0,0,.29)');ctx.fillStyle=sg;ctx.fillRect(stage.x-20,stage.y-20,stage.w+40,stage.h+40);ctx.restore();
+ function arc(r){const pts=[],edge=r>8.5?Math.acos(8.5/r):0;for(let i=0;i<=36;i++){let a=Math.PI-edge-(Math.PI/2-edge)*i/36;pts.push([-1.5+r*Math.cos(a),r*Math.sin(a),.02])}pts.push([1.5,r,.02]);for(let i=1;i<=36;i++){let a=Math.PI/2-(Math.PI/2-edge)*i/36;pts.push([1.5+r*Math.cos(a),r*Math.sin(a),.02])}return pts}
+ const area=arc(6);path([...area,[7.5,0,.02],[-7.5,0,.02]],null,1,true,'rgba(34,61,64,.62)');
+ path(corners,'#f1e0c3',1.8*u,true);path(area,'#f6ead6',2*u);path(arc(9),'#f1dfbf',1.6*u,false,null,[7*u,7*u]);path([[-.5,7,.025],[.5,7,.025]],'#f6ead6',2*u);path([[-.075,4,.025],[.075,4,.025]],'#f6ead6',2*u);
+ function sideLabel(p,label){const q=project(p);ctx.save();ctx.font='700 '+(13*u)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='rgba(12,21,24,.82)';ctx.fillRect(q[0]-38*u,q[1]-11*u,76*u,22*u);ctx.fillStyle='#efe4cb';ctx.fillText(label,q[0],q[1]);ctx.restore()}
+ sideLabel([8.6,4,.03],'BAL SZÉL');sideLabel([-8.6,4,.03],'JOBB SZÉL');
+ // 3x2m goal, sloped rear net, shaded frame and realistic support shadow.
+ const goal=[[-1.5,0,0],[-1.5,0,2],[1.5,0,2],[1.5,0,0]],back=[[-1.5,-1,0],[-1.5,-.65,2],[1.5,-.65,2],[1.5,-1,0]];
+ path([[-1.8,-1.15,.025],[1.8,-1.15,.025],[1.8,.4,.025],[-1.8,.4,.025]],null,1,true,'rgba(0,0,0,.25)');
+ path(back,'#a8b7b2',1.2*u);path([goal[1],goal[2],back[2],back[1]],null,1,true,'rgba(190,205,202,.13)');path([back[0],back[1],back[2],back[3]],null,1,true,'rgba(24,33,36,.40)');
+ for(let i=0;i<4;i++)path([goal[i],back[i]],'#b2bcb5',1.2*u);
+ for(let x=-1.5;x<=1.51;x+=.15)path([[x,-1,0],[x,-.65,2],[x,0,2]],'rgba(230,237,226,.32)',.6*u);
+ for(let z=0;z<=2.01;z+=.15){const y=-1+.35*z/2;path([[-1.5,y,z],[1.5,y,z]],'rgba(230,237,226,.33)',.6*u);for(const x of [-1.5,1.5])path([[x,0,z],[x,y,z]],'rgba(230,237,226,.24)',.65*u)}
+ path(goal,'#523932',6*u);path(goal,'#fcf3df',4.4*u);for(let i=0;i<3;i++){const a=goal[i],b=goal[i+1],n=i===1?12:8;for(let j=0;j<n;j+=2){const lerp=t=>a.map((v,k)=>v+(b[k]-v)*t);path([lerp(j/n),lerp((j+1)/n)],'#bc4c47',4.4*u)}}
+ const count=Math.min(shots.length,Math.floor(progress*shots.length+1e-8)),frac=clamp(progress*shots.length-count,0,1),done=shots.slice(0,count);
+ const dur=Number($('duration').value)||20,age=shots.length?frac*dur/shots.length:0,pulse=count?Math.max(0,1-age/.65):0;
+ function trajectory(s,t){const a=s.a,b=s.b,h=.24+.035*a[1];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t+4*h*t*(1-t)]}
+ function flight(s,f,active){if(!s.a)return;const color=colors[s.k];ctx.globalAlpha=active?.98:.32;point([s.a[0],s.a[1],.035],color,(active?3.5:2.1)*u);
+ if(s.b&&f>0){const pts=[];for(let j=0;j<=16;j++)pts.push(trajectory(s,f*j/16));
+  if(active){ctx.globalAlpha=.12;path(pts,color,14*u);ctx.globalAlpha=.27;path(pts,color,6*u);ctx.globalAlpha=.95;path(pts,color,2.2*u);ctx.globalAlpha=.8;const trail=[];for(let j=0;j<=10;j++)trail.push(trajectory(s,f*(.72+.028*j)));path(trail,'#fff5d9',1.15*u);glowPoint(pts[pts.length-1],color,5*u);}
+  else path(pts,color,.85*u);
+ }ctx.globalAlpha=1}
+ for(let i=0;i<count;i++)flight(shots[i],1,false);
+ if(count<shots.length)flight(shots[count],frac,true);
+ const last=done[done.length-1];if(last&&last.a&&last.b&&pulse>0){const p=last.b,color=colors[last.k],q=project(p);glowPoint(p,color,(4+7*(1-pulse))*u,pulse);ctx.globalAlpha=pulse*.85;ctx.strokeStyle=color;ctx.lineWidth=1.5*u;ctx.beginPath();ctx.arc(q[0],q[1],(8+24*(1-pulse))*u,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}
+ ctx.restore();
+ // Clean editorial HUD, shared by live view and exports.
+ const left=portrait?54:48,top=48,tw=portrait?W-450:W*.30;
+ function txt(str,x,y,size,color,weight='400',max=undefined){ctx.fillStyle=color;ctx.font=weight+' '+size+'px system-ui,sans-serif';ctx.textBaseline='top';ctx.textAlign='left';if(max!==undefined)ctx.fillText(String(str),x,y,max);else ctx.fillText(String(str),x,y)}
+ ctx.fillStyle='#d3b479';ctx.fillRect(left,top+3,4,19);
+ txt('KÉZISTAT  /  SHOT LAB',left+15,top,19,'#d3b479','800',tw-15);
+ const label=$('player').value?($('player').selectedOptions[0]?.textContent||'Játékos'):($('team').value||'3D Shot Lab');
+ const words=label.toUpperCase().split(/\s+/),line1=words.length>1?words.slice(0,-1).join(' '):words[0],line2=words.length>1?words[words.length-1]:'';
+ const nameSize=portrait?62:58;
+ txt(line1,left,top+43,nameSize,'#fbf5e8','850',tw-8);if(line2)txt(line2,left,top+43+nameSize,nameSize,'#fbf5e8','850',tw-8);
+ const metaY=top+43+(line2?2:1)*nameSize+15;
+ txt((isDemo?'MINTAADATOK · ':'')+($('player').value?$('team').value:'LÖVÉSANALÍZIS'),left,metaY,18,'#a8b7b6','600',tw-8);
+ const match=$('match').value?$('match').selectedOptions[0]?.textContent:'Összes kiválasztott mérkőzés';txt(match||'',left,metaY+27,15,'#879996','500',tw-8);
+ const goals=done.filter(s=>s.k==='goal').length,pct=count?(100*goals/count).toFixed(1).replace('.',',')+'%':'—',metrics=[[goals,'GÓL',colors.goal],[count,'LÖVÉS','#f5eee0'],[pct,'HATÉKONYSÁG','#e2bf80']];
+ if(portrait){const gap=12,mw=(W-2*left-2*gap)/3;metrics.forEach((m,i)=>{const x=left+i*(mw+gap),y=350;rounded(x,y,mw,103,12,'#121d21','#303d3e',1);ctx.fillStyle=m[2];ctx.fillRect(x+14,y+16,3,44);txt(m[0],x+27,y+10,47,m[2],'800',mw-38);txt(m[1],x+27,y+65,14,'#a7b9b5','700',mw-38)})}
+ else{const mw=W*.29;metrics.forEach((m,i)=>{const y=metaY+75+i*125;rounded(left,y,mw,110,12,'#121d21','#303d3e',1);ctx.fillStyle=m[2];ctx.fillRect(left+16,y+18,3,55);txt(m[0],left+32,y+10,53,m[2],'800',mw-45);txt(m[1],left+32,y+70,15,'#a7b9b5','700',mw-45)})}
+ goalHeatmap(done,W,H,portrait,pulse);
+ const missing=shots.filter(s=>!s.a||!s.b).length,fy=H-105;
+ txt(String(count).padStart(2,'0')+' / '+shots.length+' LÖVÉS',left,fy,21,'#eee8d8','800');
+ const current=count<shots.length?shots[count]:last,details=current?[current.from,current.result].filter(Boolean).join(' · '):'';
+ if(portrait){txt(details,left,fy-32,17,'#a9bcb7','600',W-2*left);txt('MODELLEZETT LABDAÍVEK · '+missing+' HIÁNYOS',left,fy+30,13,'#839894','500',W-2*left)}
+ else{txt(details,left+280,fy,19,'#a9bcb7','600',W-left-660);ctx.textAlign='right';ctx.fillStyle='#839894';ctx.font='500 14px system-ui,sans-serif';ctx.fillText('MODELLEZETT ÍVEK · '+missing+' HIÁNYOS',W-left,fy+4);ctx.textAlign='left'}
+ rounded(left,H-34,W-2*left,5,2.5,'#2b3839');if(progress>0)rounded(left,H-34,(W-2*left)*progress,5,2.5,'#54e7a5');
+}
+function update(){renderer(t);$('progress').value=String(Math.round(t*1000));$('play').textContent=playing?'Ⅱ Szünet':'▶ Lejátszás'}
+function stop(){playing=false;if(raf)cancelAnimationFrame(raf);raf=0;last=0}
+function tick(now){if(!playing)return;if(!last)last=now;t=Math.min(1,t+(now-last)/(Number($('duration').value)*1000));last=now;update();if(t>=1){stop();update();if(recording&&recorder?.state==='recording')recorder.stop();return}raf=requestAnimationFrame(tick)}
+function play(){if(!shots.length)return;if(playing){stop();update();return}if(t>=1)t=0;playing=true;last=0;update();raf=requestAnimationFrame(tick)}
+function lock(on){for(const id of ['team','player','match','outcome','duration','format','camera','play','reset','progress','export','png','import','demo','local'])$(id).disabled=on;recording=on;if(!on){$('export').disabled=!shots.length||!cv.captureStream||typeof MediaRecorder==='undefined';$('play').disabled=!shots.length}}
+function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000)}
+function filename(){return 'kezistat-shot-lab-'+(isDemo?'minta':($('player').value||$('team').value).replace(/[^\p{L}\p{N}-]+/gu,'-').slice(0,60))}
+function exportVideo(){if(recording||!shots.length)return;stop();t=0;update();let stream;try{stream=cv.captureStream(30);const types=['video/mp4;codecs=avc1.420034','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];const type=types.find(x=>MediaRecorder.isTypeSupported(x));recorder=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:8000000}:{videoBitsPerSecond:8000000});const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};const clean=()=>{stream.getTracks().forEach(x=>x.stop());lock(false)};recorder.onerror=()=>{stop();clean();status('A videó mentése nem sikerült ebben a böngészőben.')};recorder.onstop=()=>{const mime=recorder.mimeType||'video/webm';clean();if(!chunks.length){status('Nem keletkezett videó.');return}download(new Blob(chunks,{type:mime}),filename()+(mime.includes('mp4')?'.mp4':'.webm'));status('Videó elkészült: '+(mime.includes('mp4')?'MP4':'WebM')+'.')};recorder.start(250);lock(true);status('Videórögzítés folyamatban. Tartsd megnyitva ezt a lapot. A kamera közben szabadon mozgatható.');play()}catch(e){if(stream)stream.getTracks().forEach(x=>x.stop());lock(false);status('A videórögzítés nem támogatott: '+e.message)}}
+$('team').onchange=rebuildTeam;$('player').onchange=$('match').onchange=rebuildResults;$('outcome').onchange=filter;$('play').onclick=play;$('reset').onclick=()=>{stop();t=0;update()};$('progress').oninput=e=>{stop();t=Number(e.target.value)/1000;update()};$('camera').onchange=()=>{if($('camera').value==='manual'){manualActive=true}else{manualActive=false}update()};$('format').onchange=()=>{stop();const p=$('format').value==='portrait';cv.width=p?1080:1920;cv.height=p?1920:1080;update()};$('export').onclick=exportVideo;$('png').onclick=()=>cv.toBlob(b=>{if(b)download(b,filename()+'.png')},'image/png');$('demo').onclick=()=>install(demoData(),'Mintaadatok – nem valódi játékosok',true);$('local').onclick=local;$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const raw=JSON.parse(await f.text()),db=raw.database||raw.db||raw;if(!Array.isArray(db.matches))throw Error('Hiányzik a matches tömb a mentésből.');install(db,'Importált JSON: '+f.name)}catch(err){status('Importálási hiba: '+err.message)}finally{e.target.value=''}};
+bindCamera();
+if(!local()){install(demoData(),'Mintaadatok – nem valódi játékosok',true);status('Mintaadatok. A KéziStat mentését JSON-ból is betöltheted.')}
+</script></body></html>
