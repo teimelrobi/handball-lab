@@ -9,7 +9,7 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);
 let draft=null,frameIndex=0,mode='move',drag=null,arrowStart=null,raf=0,playing=false,dirty=false,storageError=false;
 const svgNS='http://www.w3.org/2000/svg';
-const modes=['move','run','pass','curve-run','curve-pass','arrowmove','bend','erase'];
+const modes=['move','run','pass','curve-run','curve-pass','arrowmove','bend','feint-left','feint-right','erase'];
 let selectedArrow=-1;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -62,7 +62,7 @@ function routePosition(a,b,p,q,u){
 }
 function defaultFrame(){return {players:[
 {id:'a1',label:'BSZ',side:'a',x:40,y:85},{id:'a2',label:'BÁ',side:'a',x:138,y:230},{id:'a3',label:'IR',side:'a',x:300,y:285},{id:'a4',label:'JÁ',side:'a',x:462,y:230},{id:'a5',label:'JSZ',side:'a',x:560,y:85},{id:'a6',label:'B',side:'a',x:300,y:180},
-{id:'d1',label:'1',side:'d',x:122,y:105},{id:'d2',label:'2',side:'d',x:178,y:158},{id:'d3',label:'3',side:'d',x:260,y:190},{id:'d4',label:'3',side:'d',x:340,y:190},{id:'d5',label:'2',side:'d',x:422,y:158},{id:'d6',label:'1',side:'d',x:478,y:105},{id:'gk',label:'K',side:'g',x:300,y:38},{id:'ball',label:'',side:'b',x:310,y:277}],arrows:[],note:'',duration:2};}
+{id:'d1',label:'1',side:'d',x:122,y:105},{id:'d2',label:'2',side:'d',x:178,y:158},{id:'d3',label:'3',side:'d',x:260,y:190},{id:'d4',label:'3',side:'d',x:340,y:190},{id:'d5',label:'2',side:'d',x:422,y:158},{id:'d6',label:'1',side:'d',x:478,y:105},{id:'gk',label:'K',side:'g',x:300,y:38},{id:'ball',label:'',side:'b',x:310,y:277}],arrows:[],feints:[],note:'',duration:2};}
 function read(){try{const v=localStorage.getItem(KEY);if(v===null){storageError=false;return clone(seed);}const a=JSON.parse(v);if(!Array.isArray(a))throw Error('Érvénytelen tárhely');storageError=false;return a;}catch(e){storageError=true;message('A mentett Playbook nem olvasható; az eredeti adatokat nem írjuk felül.');return [];}}
 function write(a){if(storageError)throw Error('A helyi tárhelyet előbb helyre kell állítani.');localStorage.setItem(KEY,JSON.stringify(a));}
 function message(s){$('pb-status').textContent=s;}
@@ -105,6 +105,17 @@ try{const a=read();draft.updatedAt=new Date().toISOString();write([...a.filter(x
 catch(e){message('Mentési hiba: '+e.message);}
 }
 function S(tag,attrs={},txt){const n=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(txt!==undefined)n.textContent=txt;return n;}
+function feintDirection(f,id){return (f.feints||[]).find(m=>m&&m.playerId===id)?.direction;}
+function feintPath(direction){const k=direction==='left'?-1:1;return 'M '+(k*19)+' 11 L '+(k*26)+' 3 L '+(k*21)+' -3 L '+(k*36)+' -13 M '+(k*26)+' -14 L '+(k*36)+' -13 L '+(k*34)+' -3';}
+function drawFeint(g,p,f,ghost){
+ const direction=feintDirection(f,p.id);if(direction!=='left'&&direction!=='right')return;
+ const d=feintPath(direction),k=direction==='left'?-1:1;
+ const mark=S('g',{'data-feint':p.id,'aria-label':direction==='left'?'Csel balra':'Csel jobbra'});
+ mark.append(S('path',{d,fill:'none',stroke:'#18232d','stroke-width':6,'stroke-linecap':'round','stroke-linejoin':'round','pointer-events':'none'}));
+ mark.append(S('path',{d,fill:'none',stroke:'#ffd15c','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round','pointer-events':'none'}));
+ if(!ghost)mark.append(S('rect',{x:k<0?-41:17,y:-19,width:24,height:35,fill:'transparent','pointer-events':'all'}));
+ g.append(mark);
+}
 function draw(f,ghost=false){
 const layer=$('pb-drawing');layer.replaceChildren();
 for(const [i,a] of (f.arrows||[]).entries()){
@@ -116,7 +127,7 @@ if(!ghost&&drag?.type==='draw'&&drag.points.length>=2){const a={kind:mode,points
 for(const p of [...f.players].sort((a,b)=>Number(a.side==='b')-Number(b.side==='b'))){const g=S('g',{'data-player':p.id,transform:'translate('+p.x+' '+p.y+')',style:'cursor:'+(ghost?'default':'grab')});
 const color={a:'#176cb5',d:'#c64445',g:'#27a16d',b:'#f9ba3a'}[p.side]||'#fff';
 if(!ghost&&ballOwner(f)?.id===p.id)g.append(S('circle',{r:20,fill:'none',stroke:'#f9ba3a','stroke-width':2,'pointer-events':'none'}));
-g.append(S('circle',{r:p.side==='b'?7:17,fill:color,stroke:'#fff','stroke-width':p.side==='b'?1.5:2}));if(p.label)g.append(S('text',{'text-anchor':'middle',y:4,fill:'#fff','font-size':11,'font-weight':700,'pointer-events':'none'},p.label));layer.append(g);}
+g.append(S('circle',{r:p.side==='b'?7:17,fill:color,stroke:'#fff','stroke-width':p.side==='b'?1.5:2}));if(p.label)g.append(S('text',{'text-anchor':'middle',y:4,fill:'#fff','font-size':11,'font-weight':700,'pointer-events':'none'},p.label));if(p.side!=='b')drawFeint(g,p,f,ghost);layer.append(g);}
 if(arrowStart&&!ghost)layer.append(S('circle',{cx:arrowStart.x,cy:arrowStart.y,r:7,fill:'none',stroke:'#fff','stroke-width':2,'pointer-events':'none'}));
 }
 function render(){
@@ -127,7 +138,7 @@ const host=$('pb-frames');host.replaceChildren(...draft.frames.map((_,i)=>{const
 for(const m of modes)$('pb-mode-'+m).classList.toggle('pb-selected',mode===m);
 }
 function setMode(m){stop();collect();mode=m;arrowStart=null;drag=null;selectedArrow=-1;render();
- const hint={move:'Húzd a játékost vagy a labdát.',run:'Koppints a kezdő- és végpontra.',pass:'Koppints a kezdő- és végpontra.', 'curve-run':'Húzd szabadon a futás ívét a játékostól.', 'curve-pass':'Húzd szabadon a passz ívét a labdától.',arrowmove:'Fogd meg a nyilat és húzd arrébb.',bend:'Fogd meg a nyíl középső részét és alakítsd az ívet.',erase:'Koppints a törlendő nyílra.'};message(hint[m]);}
+ const hint={move:'Húzd a játékost vagy a labdát.',run:'Koppints a kezdő- és végpontra.',pass:'Koppints a kezdő- és végpontra.', 'curve-run':'Húzd szabadon a futás ívét a játékostól.', 'curve-pass':'Húzd szabadon a passz ívét a labdától.',arrowmove:'Fogd meg a nyilat és húzd arrébb.',bend:'Fogd meg a nyíl középső részét és alakítsd az ívet.','feint-left':'Koppints a játékosra a balra csel jelöléséhez. Újabb koppintás törli.', 'feint-right':'Koppints a játékosra a jobbra csel jelöléséhez. Újabb koppintás törli.',erase:'Koppints a törlendő nyílra vagy cseljelre.'};message(hint[m]);}
 function point(e){const svg=$('pb-board'),pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(svg.getScreenCTM().inverse());return {x:Math.max(14,Math.min(586,p.x)),y:Math.max(14,Math.min(346,p.y))};}
 function distToLine(p,a){const dx=a.x2-a.x1,dy=a.y2-a.y1;const t=Math.max(0,Math.min(1,((p.x-a.x1)*dx+(p.y-a.y1)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x1-t*dx,p.y-a.y1-t*dy);}
 function hitArrow(f,p){
@@ -145,7 +156,19 @@ function down(e){
  if(mode==='move'){
   const key=e.target.closest('[data-player]')?.getAttribute('data-player');const obj=f.players.find(x=>x.id===key);if(!obj)return;const ball=f.players.find(x=>x.side==='b');const carrying=ball&&ballOwner(f)?.id===obj.id;
   drag={type:'player',id:key,dx:obj.x-p.x,dy:obj.y-p.y,pointer:e.pointerId,carry:carrying?{id:ball.id,dx:ball.x-obj.x,dy:ball.y-obj.y}:null};
+ }else if(mode==='feint-left'||mode==='feint-right'){
+  const key=e.target.closest('[data-player]')?.getAttribute('data-player');
+  let player=f.players.find(x=>x.id===key);
+  if(player?.side==='b')player=ballOwner(f);
+  if(!player){player=f.players.filter(x=>x.side!=='b'&&distance(x,p)<=17).sort((a,b)=>distance(a,p)-distance(b,p))[0];}
+  if(!player){message('Válassz egy játékost a cseljelhez.');return;}
+  const direction=mode==='feint-left'?'left':'right',old=feintDirection(f,player.id);
+  f.feints=(f.feints||[]).filter(m=>m.playerId!==player.id);
+  if(old!==direction)f.feints.push({playerId:player.id,direction});
+  dirty=true;draw(f);message((player.label||'Játékos')+' · '+(old===direction?'Cseljel törölve':direction==='left'?'Csel balra':'Csel jobbra'));return;
  }else if(mode==='erase'){
+  const key=e.target.closest('[data-feint]')?.getAttribute('data-feint');
+  if(key){f.feints=(f.feints||[]).filter(m=>m.playerId!==key);dirty=true;draw(f);message('Cseljel törölve.');return;}
   const i=hitArrow(f,p);if(i>=0){f.arrows.splice(i,1);selectedArrow=-1;dirty=true;draw(f);}return;
  }else if(mode==='arrowmove'||mode==='bend'){
   const i=hitArrow(f,p);if(i<0){selectedArrow=-1;draw(f);return;}
@@ -181,14 +204,14 @@ function up(e){
  }else if(d.type==='arrowmove'||d.type==='bend'){const a=f.arrows[d.index];if(a)bindArrow(f,a);}
  drag=null;draw(f);
 }
-function addFrame(){stop();collect();const previous=frame(),f=clone(previous);const owner=ballOwner(previous),oldBall=previous.players.find(p=>p.side==='b');for(const p of f.players){const a=activePath(previous,p);if(a){const end=pointsOf(a).at(-1);p.x=end.x;p.y=end.y;}}if(owner&&oldBall&&!activePath(previous,oldBall)){const nextOwner=f.players.find(p=>p.id===owner.id),ball=f.players.find(p=>p.id===oldBall.id);if(nextOwner&&ball)carryBall(ball,nextOwner,oldBall.x-owner.x,oldBall.y-owner.y);}f.arrows=[];f.note='';draft.frames.splice(frameIndex+1,0,f);frameIndex++;dirty=true;arrowStart=null;selectedArrow=-1;render();}
+function addFrame(){stop();collect();const previous=frame(),f=clone(previous);const owner=ballOwner(previous),oldBall=previous.players.find(p=>p.side==='b');for(const p of f.players){const a=activePath(previous,p);if(a){const end=pointsOf(a).at(-1);p.x=end.x;p.y=end.y;}}if(owner&&oldBall&&!activePath(previous,oldBall)){const nextOwner=f.players.find(p=>p.id===owner.id),ball=f.players.find(p=>p.id===oldBall.id);if(nextOwner&&ball)carryBall(ball,nextOwner,oldBall.x-owner.x,oldBall.y-owner.y);}f.arrows=[];f.feints=[];f.note='';draft.frames.splice(frameIndex+1,0,f);frameIndex++;dirty=true;arrowStart=null;selectedArrow=-1;render();}
 function removeFrame(){stop();if(draft.frames.length===1){message('Legalább egy lépés szükséges.');return;}collect();draft.frames.splice(frameIndex,1);frameIndex=Math.min(frameIndex,draft.frames.length-1);dirty=true;arrowStart=null;selectedArrow=-1;render();}
 function stop(){if(raf)cancelAnimationFrame(raf);raf=0;const was=playing;playing=false;if($('pb-play'))$('pb-play').textContent='▶ Animáció';if(was&&draft)draw(frame());}
 function play(){
-if(playing){stop();return;}collect();if(draft.frames.length<2){message('Az animációhoz hozz létre legalább két lépést.');return;}playing=true;$('pb-play').textContent='■ Leállítás';let i=0,t0=null;const frames=clone(draft.frames);function tick(t){if(!playing)return;if(t0===null)t0=t;const a=frames[i],b=frames[i+1],u=Math.min(1,(t-t0)/(Math.max(.5,a.duration||2)*1000));const f={arrows:a.arrows,players:a.players.map(p=>{const q=b.players.find(x=>x.id===p.id)||p;return {...p,...animatedPosition(a,b,p,q,u)};})};draw(f,true);if(u>=1){i++;t0=t;if(i>=frames.length-1){playing=false;raf=0;$('pb-play').textContent='▶ Animáció';frameIndex=frames.length-1;selectedArrow=-1;render();return;}}raf=requestAnimationFrame(tick);}raf=requestAnimationFrame(tick);
+if(playing){stop();return;}collect();if(draft.frames.length<2){message('Az animációhoz hozz létre legalább két lépést.');return;}playing=true;$('pb-play').textContent='■ Leállítás';let i=0,t0=null;const frames=clone(draft.frames);function tick(t){if(!playing)return;if(t0===null)t0=t;const a=frames[i],b=frames[i+1],u=Math.min(1,(t-t0)/(Math.max(.5,a.duration||2)*1000));const f={arrows:a.arrows,feints:a.feints||[],players:a.players.map(p=>{const q=b.players.find(x=>x.id===p.id)||p;return {...p,...animatedPosition(a,b,p,q,u)};})};draw(f,true);if(u>=1){i++;t0=t;if(i>=frames.length-1){playing=false;raf=0;$('pb-play').textContent='▶ Animáció';frameIndex=frames.length-1;selectedArrow=-1;render();return;}}raf=requestAnimationFrame(tick);}raf=requestAnimationFrame(tick);
 }
 function exportAll(){const a=read();if(storageError)return;const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,plays:a},null,2)],{type:'application/json'}));const link=el('a');link.href=url;link.download='kezistat-playbook.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-async function importAll(e){const f=e.target.files?.[0];e.target.value='';if(!f)return;try{const raw=JSON.parse(await f.text()),a=Array.isArray(raw)?raw:raw.plays;if(!Array.isArray(a)||a.some(p=>!p||typeof p.id!=='string'||typeof p.name!=='string'||(p.frames!==undefined&&(!Array.isArray(p.frames)||p.frames.some(f=>!f||!Array.isArray(f.players)||!Array.isArray(f.arrows)||f.players.some(p=>!p||typeof p.id!=='string'||!Number.isFinite(p.x)||!Number.isFinite(p.y)))))))throw Error('Nem érvényes Playbook fájl.');const existing=read();const ids=new Set(existing.map(p=>p.id));const fresh=a.filter(p=>!ids.has(p.id));write([...existing,...fresh]);renderList();alert(fresh.length+' új mozgás importálva. Az azonos azonosítójú mozgásokat nem írtuk felül.');}catch(e){alert('Importálási hiba: '+e.message);}}
+async function importAll(e){const f=e.target.files?.[0];e.target.value='';if(!f)return;try{const raw=JSON.parse(await f.text()),a=Array.isArray(raw)?raw:raw.plays;if(!Array.isArray(a)||a.some(p=>!p||typeof p.id!=='string'||typeof p.name!=='string'||(p.frames!==undefined&&(!Array.isArray(p.frames)||p.frames.some(f=>!f||!Array.isArray(f.players)||!Array.isArray(f.arrows)||(f.feints!==undefined&&(!Array.isArray(f.feints)||f.feints.some(m=>!m||typeof m.playerId!=='string'||!['left','right'].includes(m.direction))))||f.players.some(p=>!p||typeof p.id!=='string'||!Number.isFinite(p.x)||!Number.isFinite(p.y)))))))throw Error('Nem érvényes Playbook fájl.');const existing=read();const ids=new Set(existing.map(p=>p.id));const fresh=a.filter(p=>!ids.has(p.id));write([...existing,...fresh]);renderList();alert(fresh.length+' új mozgás importálva. Az azonos azonosítójú mozgásokat nem írtuk felül.');}catch(e){alert('Importálási hiba: '+e.message);}}
 fillSelect('pb-category',categories);fillSelect('pb-defense',defenses);fillSelect('pb-filter',defenses);
 $('pb-new').onclick=()=>open();$('pb-existing').onclick=list;$('pb-back-list').onclick=()=>navigate('view-playbook');$('pb-back-edit').onclick=leave;$('pb-save').onclick=save;$('pb-search').oninput=renderList;$('pb-filter').onchange=renderList;$('pb-add-frame').onclick=addFrame;$('pb-remove-frame').onclick=removeFrame;$('pb-play').onclick=play;$('pb-export').onclick=exportAll;$('pb-import').onchange=importAll;
 for(const m of modes)$('pb-mode-'+m).onclick=()=>setMode(m);
