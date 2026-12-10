@@ -941,7 +941,7 @@
                     <h3>Új mérkőzés (Élő)</h3>
                     <p>Statisztika rögzítése a meccs alatt</p>
                 </div>
-                <div class="menu-card" onclick="openClipEditor()"><i class="fas fa-cut"></i><h3>Videóvágó</h3><p>Jelenetek kijelölése és kategorizálása</p></div><div class="menu-card blue" onclick="openOpponentAnalysis()"><i class="fas fa-clipboard-list"></i><h3>Ellenfélelemzés</h3><p>Videóprojektek és taktikai PDF</p></div>
+                <div class="menu-card" onclick="openClipEditor()"><i class="fas fa-cut"></i><h3>Videóvágó</h3><p>Jelenetek kijelölése és kategorizálása</p></div><div class="menu-card" onclick="kezistatOpenPlaybook()"><i class="fas fa-book-open"></i><h3>Playbook</h3><p>Taktikai mozgások és animációk</p></div><div class="menu-card blue" onclick="openOpponentAnalysis()"><i class="fas fa-clipboard-list"></i><h3>Ellenfélelemzés</h3><p>Videóprojektek és taktikai PDF</p></div>
                 <div class="menu-card orange" onclick="startSetup(true)">
                     <i class="fas fa-film"></i>
                     <h3>Utólagos elemzés</h3>
@@ -8625,5 +8625,53 @@ function opponentAnalysisBuildReport(){
     </script>
     <script src="./stat-jatekosadatok.js"></script>
     <script src="./stat-havi-jelenlet.js"></script>
+<style>
+#view-playbook,#view-playbook-list,#view-playbook-edit{padding:clamp(12px,2vw,28px)}
+.pb-shell{width:min(1200px,100%);margin:0 auto}
+.pb-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.pb-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 15px;border:1px solid var(--border-color);border-radius:8px;background:#1a2934;color:#fff;text-decoration:none;font-weight:650;cursor:pointer;white-space:normal}
+.pb-button:hover,.pb-selected{background:#176449!important;border-color:var(--green-accent)!important}
+.pb-primary{background:#176449;border-color:#1cd88a}
+.pb-item{padding:16px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-card);margin:10px 0}
+.pb-item h3{margin:0 0 7px}.pb-item p,.pb-item small{color:var(--text-muted)}
+.pb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:12px 0}
+.pb-field{display:flex;flex-direction:column;gap:6px;color:var(--text-muted);font-size:13px}
+.pb-field input,.pb-field select,.pb-field textarea{width:100%;padding:11px;background:#111b23;color:#fff;border:1px solid var(--border-color);border-radius:8px;font-size:15px;user-select:text}
+#pb-board{display:block;width:100%;max-height:62vh;aspect-ratio:5/3;touch-action:none;background:#d9bd8e;border-radius:12px;overflow:hidden}
+#pb-status{color:var(--green-accent);margin:10px 0;min-height:20px}
+.pb-muted{font-size:13px;color:var(--text-muted);line-height:1.55}
+</style>
+<div id="view-playbook" class="screen"><div class="pb-shell">
+<button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button>
+<h2 class="page-title"><i class="fas fa-book-open"></i> Playbook</h2>
+<p class="pb-muted" style="text-align:center;margin-bottom:20px">Saját taktikai mozgások, táblák, animációk és videópéldák.</p>
+<div class="menu-grid" style="margin:auto;max-width:760px">
+<button type="button" class="menu-card" style="color:var(--text-main)" id="pb-new"><i class="fas fa-plus-circle"></i><h3>Új mozgás</h3><p>Taktikai tábla és mozgássor szerkesztése</p></button>
+<button type="button" class="menu-card" style="color:var(--text-main)" id="pb-existing"><i class="fas fa-folder-open"></i><h3>Meglévő mozgások</h3><p>Mentett figurák megnyitása és szerkesztése</p></button>
+</div><p class="pb-muted" style="margin-top:24px;text-align:center">Playbook 0.1 · Tesztverzió · Helyi mentés, JSON biztonsági másolat.</p></div></div>
+<div id="view-playbook-list" class="screen"><div class="pb-shell">
+<button class="back-btn" id="pb-back-list">← Playbook</button><h2 class="page-title">Meglévő mozgások</h2>
+<div class="pb-grid"><label class="pb-field">Keresés<input id="pb-search" placeholder="Mozgás, kategória vagy leírás"></label><label class="pb-field">Védekezés elleni szűrés<select id="pb-filter"></select></label></div>
+<div class="pb-actions"><button class="pb-button" id="pb-export">JSON biztonsági mentés</button><label class="pb-button">JSON importálása<input type="file" id="pb-import" accept=".json,application/json" style="display:none"></label><span id="pb-list-count" class="pb-muted"></span></div>
+<div id="pb-list"></div></div></div>
+<div id="view-playbook-edit" class="screen"><div class="pb-shell">
+<button class="back-btn" id="pb-back-edit">← Playbook</button><h2 class="page-title">Mozgás szerkesztése</h2>
+<div class="pb-grid"><label class="pb-field">Mozgás neve<input id="pb-name" placeholder="Pl. 25-ös" maxlength="150"></label><label class="pb-field">Kategória<select id="pb-category"></select></label><label class="pb-field">Védekezés ellen<select id="pb-defense"></select></label><label class="pb-field">Mappa / figuracsalád<input id="pb-folder" placeholder="Pl. Csurgó"></label></div>
+<div class="pb-actions"><button class="pb-button pb-primary" id="pb-save">Mentés</button><span id="pb-status" role="status" aria-live="polite"></span></div>
+<div class="pb-actions"><button class="pb-button" id="pb-mode-move">Játékos / labda mozgatása</button><button class="pb-button" id="pb-mode-run">Futásnyíl</button><button class="pb-button" id="pb-mode-pass">Passznyíl</button><button class="pb-button" id="pb-mode-erase">Nyíl törlése</button><button class="pb-button" id="pb-clear-arrows">Minden nyíl törlése</button></div>
+<p class="pb-muted">Kék: támadók · piros: védők · zöld: kapus · sárga: labda. Húzd a jelölőket, vagy nyíl módban koppints a kezdő- és végpontra. A kapu felül van; a bal és jobb oldal a támadó csapat nézőpontja.</p>
+<svg id="pb-board" viewBox="0 0 600 360" xmlns="http://www.w3.org/2000/svg" aria-label="Szerkeszthető kézilabda taktikai tábla">
+<defs><marker id="pb-run-head" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0L6 3L0 6Z" fill="#f5f8fb"/></marker><marker id="pb-pass-head" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0L6 3L0 6Z" fill="#f7d15e"/></marker></defs>
+<rect width="600" height="360" fill="#bd9869"/><rect x="10" y="12" width="580" height="337" fill="#b99467" stroke="#fff" stroke-width="2"/>
+<path d="M83 12 A174 174 0 0 0 257 186 H343 A174 174 0 0 0 517 12" fill="#527e87" stroke="#fff" stroke-width="2.5"/>
+<path d="M10 109 Q65 272 257 273 H343 Q535 272 590 109" fill="none" stroke="#fff" stroke-dasharray="9 7" stroke-width="2.5"/>
+<path d="M256 12 V3 H344 V12" fill="none" stroke="#fff" stroke-width="6"/><path d="M256 3 H344" stroke="#b84242" stroke-width="5" stroke-dasharray="11 11"/><path d="M285 215 H315 M290 128 H310" stroke="#fff" stroke-width="2.5"/><g id="pb-drawing"></g></svg>
+<div class="pb-actions"><span id="pb-step-count" class="pb-muted"></span><div id="pb-frames" class="pb-actions" style="margin:0"></div><button id="pb-add-frame" class="pb-button">+ Következő lépés</button><button id="pb-remove-frame" class="pb-button">Lépés törlése</button><button id="pb-play" class="pb-button pb-primary">▶ Animáció</button></div>
+<div class="pb-grid"><label class="pb-field">Lépés szakmai leírása<textarea id="pb-step-note" rows="3" placeholder="Ki, hová mozog és miért?"></textarea></label><label class="pb-field">Átmenet a következő lépéshez (mp)<input type="number" id="pb-duration" min="0.5" max="15" step="0.5" value="2"></label></div>
+<label class="pb-field">Teljes mozgás szakmai leírása<textarea id="pb-description" rows="4" placeholder="Cél, döntési pontok, elsődleges és másodlagos lehetőségek"></textarea></label>
+<div class="pb-grid"><label class="pb-field">Mérkőzésvideó URL<input id="pb-video" type="url" placeholder="https://..."></label><label class="pb-field">Korábbi animáció URL<input id="pb-tacticalVideo" type="url" placeholder="https://..."></label></div>
+<p class="pb-muted">A táblán létrehozott mozgássor a Playbookban menthető és visszajátszható. A videókhoz ebben a verzióban linket lehet csatolni.</p>
+</div></div>
+<script src="./playbook.js?v=1"></script>
 </body>
 </html>
