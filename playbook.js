@@ -12,14 +12,14 @@ const svgNS='http://www.w3.org/2000/svg';
 function defaultFrame(){return {players:[
 {id:'a1',label:'BSZ',side:'a',x:40,y:85},{id:'a2',label:'BÁ',side:'a',x:138,y:230},{id:'a3',label:'IR',side:'a',x:300,y:285},{id:'a4',label:'JÁ',side:'a',x:462,y:230},{id:'a5',label:'JSZ',side:'a',x:560,y:85},{id:'a6',label:'B',side:'a',x:300,y:180},
 {id:'d1',label:'1',side:'d',x:122,y:105},{id:'d2',label:'2',side:'d',x:178,y:158},{id:'d3',label:'3',side:'d',x:260,y:190},{id:'d4',label:'3',side:'d',x:340,y:190},{id:'d5',label:'2',side:'d',x:422,y:158},{id:'d6',label:'1',side:'d',x:478,y:105},{id:'gk',label:'K',side:'g',x:300,y:38},{id:'ball',label:'',side:'b',x:324,y:277}],arrows:[],note:'',duration:2};}
-function read(){try{const v=localStorage.getItem(KEY);if(v===null)return clone(seed);const a=JSON.parse(v);if(!Array.isArray(a))throw Error('Érvénytelen tárhely');storageError=false;return a;}catch(e){storageError=true;message('A mentett Playbook nem olvasható; az eredeti adatokat nem írjuk felül.');return [];}}
+function read(){try{const v=localStorage.getItem(KEY);if(v===null){storageError=false;return clone(seed);}const a=JSON.parse(v);if(!Array.isArray(a))throw Error('Érvénytelen tárhely');storageError=false;return a;}catch(e){storageError=true;message('A mentett Playbook nem olvasható; az eredeti adatokat nem írjuk felül.');return [];}}
 function write(a){if(storageError)throw Error('A helyi tárhelyet előbb helyre kell állítani.');localStorage.setItem(KEY,JSON.stringify(a));}
 function message(s){$('pb-status').textContent=s;}
 function el(tag,txt){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n;}
 function button(txt,fn){const b=el('button',txt);b.type='button';b.className='pb-button';b.onclick=fn;return b;}
 function fillSelect(id,items){const s=$(id);s.replaceChildren(...items.map(x=>{const o=el('option',x||'Nincs megadva');o.value=x;return o;}));}
 function navigate(id){stop();showScreen(id);}
-function leave(){if(dirty&&!confirm('A nem mentett módosítások elvesznek. Kilépsz?'))return;dirty=false;navigate('view-playbook');}
+function leave(){stop();if(dirty&&!confirm('A nem mentett módosítások elvesznek. Kilépsz?'))return;dirty=false;navigate('view-playbook');}
 function list(){navigate('view-playbook-list');renderList();}
 function safeLink(url){try{const u=new URL(url);return u.protocol==='https:'?u.href:'';}catch(e){return '';}}
 function renderList(){
@@ -69,15 +69,15 @@ $('pb-step-count').textContent=(frameIndex+1)+' / '+draft.frames.length+' lépé
 const host=$('pb-frames');host.replaceChildren(...draft.frames.map((_,i)=>{const b=button(String(i+1),()=>{stop();collect();frameIndex=i;arrowStart=null;render();});b.classList.toggle('pb-selected',i===frameIndex);return b;}));
 for(const m of ['move','run','pass','erase'])$('pb-mode-'+m).classList.toggle('pb-selected',mode===m);
 }
-function setMode(m){stop();mode=m;arrowStart=null;render();}
+function setMode(m){stop();collect();mode=m;arrowStart=null;render();}
 function point(e){const svg=$('pb-board'),pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(svg.getScreenCTM().inverse());return {x:Math.max(14,Math.min(586,p.x)),y:Math.max(14,Math.min(346,p.y))};}
 function distToLine(p,a){const dx=a.x2-a.x1,dy=a.y2-a.y1;const t=Math.max(0,Math.min(1,((p.x-a.x1)*dx+(p.y-a.y1)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x1-t*dx,p.y-a.y1-t*dy);}
-function down(e){if(!draft||playing||e.button>0)return;e.preventDefault();const p=point(e),f=frame();
+function down(e){if(!draft||playing||e.button>0||drag)return;e.preventDefault();const p=point(e),f=frame();
 if(mode==='move'){const key=e.target.closest('[data-player]')?.getAttribute('data-player');const obj=f.players.find(x=>x.id===key);if(!obj)return;drag={id:key,dx:obj.x-p.x,dy:obj.y-p.y,pointer:e.pointerId};$('pb-board').setPointerCapture(e.pointerId);}
 else if(mode==='erase'){const a=f.arrows||[];let best=-1,d=20;a.forEach((v,i)=>{const x=distToLine(p,v);if(x<d){best=i;d=x;}});if(best>=0){a.splice(best,1);dirty=true;draw(f);}}
 else if(!arrowStart){arrowStart=p;draw(f);}else{if(Math.hypot(p.x-arrowStart.x,p.y-arrowStart.y)>8){f.arrows.push({x1:arrowStart.x,y1:arrowStart.y,x2:p.x,y2:p.y,kind:mode});dirty=true;}arrowStart=null;draw(f);}}
 function move(e){if(!drag||drag.pointer!==e.pointerId)return;const p=point(e),o=frame().players.find(x=>x.id===drag.id);if(!o)return;o.x=Math.max(14,Math.min(586,p.x+drag.dx));o.y=Math.max(14,Math.min(346,p.y+drag.dy));dirty=true;draw(frame());}
-function up(){drag=null;}
+function up(e){if(drag&&e.pointerId===drag.pointer)drag=null;}
 function addFrame(){stop();collect();const f=clone(frame());f.arrows=[];f.note='';draft.frames.splice(frameIndex+1,0,f);frameIndex++;dirty=true;arrowStart=null;render();}
 function removeFrame(){stop();if(draft.frames.length===1){message('Legalább egy lépés szükséges.');return;}collect();draft.frames.splice(frameIndex,1);frameIndex=Math.min(frameIndex,draft.frames.length-1);dirty=true;arrowStart=null;render();}
 function stop(){if(raf)cancelAnimationFrame(raf);raf=0;const was=playing;playing=false;if($('pb-play'))$('pb-play').textContent='▶ Animáció';if(was&&draft)draw(frame());}
@@ -91,7 +91,7 @@ $('pb-new').onclick=()=>open();$('pb-existing').onclick=list;$('pb-back-list').o
 for(const m of ['move','run','pass','erase'])$('pb-mode-'+m).onclick=()=>setMode(m);
 for(const k of ['name','category','defense','folder','description','video','tacticalVideo','step-note','duration'])$('pb-'+k).addEventListener('input',()=>{dirty=true;});
 $('pb-board').addEventListener('pointerdown',down);$('pb-board').addEventListener('pointermove',move);$('pb-board').addEventListener('pointerup',up);$('pb-board').addEventListener('pointercancel',up);
-$('pb-clear-arrows').onclick=()=>{stop();frame().arrows=[];arrowStart=null;dirty=true;render();};
+$('pb-clear-arrows').onclick=()=>{stop();collect();frame().arrows=[];arrowStart=null;dirty=true;render();};
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 window.kezistatOpenPlaybook=()=>{dirty=false;navigate('view-playbook');};
 })();
