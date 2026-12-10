@@ -6,7 +6,7 @@
   const KEY = 'kezistat_voice_observations_v1:';
   let project = null, notes = [], attached = [], recognition = null, wanted = false;
   let generation = 0, speechStart = null, retry = null, failures = 0, storageOK = true;
-  let seekEpoch=0, speechEpoch=0, speechAnchor=null, lastStableTime=0, inSeek=false, seekDuringSpeech=false, hadInterim=false;
+  let lastStableTime=0, inSeek=false, seekFlush=null, interimText='', lastInterimTime=null;
   const video = () => $('clip-video');
   const ready = () => !!(video()?.getAttribute('src') && video().readyState >= 1);
   const time = () => Math.max(0, Number(video()?.currentTime) || 0);
@@ -32,7 +32,7 @@
     const s=normalize(text);
     if(/^(jelenet indul|jelenet eleje|a jelenet eleje|vágás indul|vágás kezdete)$/.test(s))return 'start';
     if(/^(jelenet vége|a jelenet vége|vágás vége|jelenet lezárása)$/.test(s))return 'end';
-    if(/^(ezt vágjuk ki|ezt mentsük el|vágd ki ezt|jelenet javaslat)$/.test(s))return 'propose';
+    if(/^(ezt (?:majd )?vágjuk ki|ezt mentsük el|vágd ki ezt|jelenet javaslat)$/.test(s))return 'propose';
     if(/^(ezt emeljük ki|ezt mindenképpen emeljük ki|kiemelés|ezt jelöld meg)$/.test(s))return 'highlight';
     return 'note';
   }
@@ -87,7 +87,7 @@
     for(const n of a.slice(-5))attach(n);
   }
   function attach(n){
-    if(n.timingUncertain){status('Előbb ellenőrizd az időpontot, majd nyomd meg az Időpont = most gombot.');return;}
+    // Estimated timestamps may be manually attached without compulsory correction.
     if(!pending()){status('Először jelöld ki a jelenet elejét és végét.');return;}
     const field=$('clip-scene-note');const line='['+stamp(n.videoStart)+'] '+n.text;
     if(field.value.includes(line))return;
@@ -101,13 +101,13 @@
     const value=text.trim();if(!value)return;
     if(uncertain){
       add(value,source,start,end,'note',true);
-      if(storageOK)status('Diktálás aktív · tekerés közbeni megfigyelés mentve, időpont ellenőrzendő.');
+      if(storageOK)status('Megfigyelés mentve a tekerés előtti becsült időpontra.');
       return;
     }
     const kind=classify(value);
     if(kind!=='note'){command(kind,start,end);return;}
     // A hosszabb mondat végére illesztett, egyértelmű parancs is működik.
-    const tail=value.match(/(?:^|[s,.!?;:])((?:ezt vágjuk ki|ezt mentsük el|ezt mindenképpen emeljük ki|ezt emeljük ki))[.!?,;:]*$/i);
+    const tail=value.match(/(?:^|[\s,.!?;:])((?:ezt (?:majd )?vágjuk ki|ezt mentsük el|ezt (?:mindenképpen )?emeljük ki))[.!?,;:]*$/i);
     if(tail && tail.index>0){
       const body=value.slice(0,tail.index).trim().replace(/[,.!?;:]+$/,'').trim();
       if(body)add(body,source,start,end);
@@ -122,13 +122,13 @@
     $('vc-count').textContent=notes.length+' megfigyelés';
     for(const n of notes.slice(-30).reverse()){
       const row=document.createElement('div');row.className='vc-note';
-      const meta=document.createElement('small');meta.textContent=stamp(n.videoStart)+'–'+stamp(n.videoEnd)+(n.category?' · Javaslat: '+n.category:'')+(n.kind==='highlight'?' · KIEMELT':'')+(n.clipId?' · Jelenethez mentve':'')+(n.timingUncertain?' · ⚠ Tekerés közben – időpont ellenőrzendő':'');
+      const meta=document.createElement('small');meta.textContent=stamp(n.videoStart)+'–'+stamp(n.videoEnd)+(n.category?' · Javaslat: '+n.category:'')+(n.kind==='highlight'?' · KIEMELT':'')+(n.clipId?' · Jelenethez mentve':'')+(n.timingUncertain?' · ≈ Becsült időpont':'');
       const body=document.createElement('div');body.textContent=n.text;row.append(meta,body);
       const actions=document.createElement('div');actions.className='vc-actions';
       const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn-arch-action';b.textContent=label;b.onclick=fn;actions.append(b);};
       button('Ugrás',()=>{if(!ready()||n.videoName!==(clipOriginalFile?.name||clipProjectVideoName||'')){status('A megfigyeléshez tartozó videót töltsd be.');return;}video().currentTime=Math.min(video().duration,n.videoStart);});
       button('Csatolás',()=>attach(n));
-      if(n.timingUncertain)button('Időpont = most',()=>{if(!ready()||n.videoName!==(clipOriginalFile?.name||clipProjectVideoName||'')){status('Töltsd be a megfelelő videót.');return;}n.videoStart=n.videoEnd=time();delete n.timingUncertain;persist();render();});
+      if(n.timingUncertain)button('Időpont javítása (opcionális)',()=>{if(!ready()||n.videoName!==(clipOriginalFile?.name||clipProjectVideoName||'')){status('Töltsd be a megfelelő videót.');return;}n.videoStart=n.videoEnd=time();delete n.timingUncertain;persist();render();});
       if(n.category)button('Kategória: '+n.category,()=>{if(!pending()){status('Előbb jelölj ki jelenetet.');return;}clipChooseCategory(n.category);});
       button('Kiemelés',()=>{n.kind=n.kind==='highlight'?'note':'highlight';persist();render();});
       row.append(actions);list.append(row);
@@ -137,7 +137,7 @@
   function stop(){
     wanted=false;generation++;clearTimeout(retry);retry=null;
     const r=recognition;recognition=null;
-    speechStart=null;speechAnchor=null;seekDuringSpeech=false;hadInterim=false;
+    speechStart=null;seekFlush=null;interimText='';lastInterimTime=null;
     if(r)try{r.abort();}catch(e){}
     $('vc-start').disabled=!Speech;$('vc-stop').disabled=true;$('vc-interim').textContent='';
     if(active())status('Diktálás áll.');
@@ -150,28 +150,30 @@
     listen(generation);
   }
   function listen(token){
-    if(!wanted||!active()||token!==generation)return;
+    if(!wanted||!active()||token!==generation||inSeek||video().seeking||recognition)return;
     const r=new Speech();recognition=r;r.lang='hu-HU';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
-    speechStart=null;speechAnchor=null;speechEpoch=seekEpoch;seekDuringSpeech=false;hadInterim=false;lastStableTime=time();
+    speechStart=null;seekFlush=null;interimText='';lastInterimTime=null;lastStableTime=time();
     const startedAt=Date.now();
     r.onstart=()=>{if(token===generation)status('Diktálás aktív · magyar');};
-    r.onspeechstart=()=>{if(token===generation&&speechStart===null){speechStart=inSeek?lastStableTime:time();speechAnchor=speechStart;speechEpoch=seekEpoch;seekDuringSpeech=inSeek;}};
+    r.onspeechstart=()=>{if(token===generation&&speechStart===null&&!seekFlush)speechStart=time();};
     r.onresult=e=>{
       if(token!==generation||project!==clipProjectId||!active())return;
       let partial='';
       for(let i=e.resultIndex;i<e.results.length;i++){
         const result=e.results[i],s=result[0].transcript;
         if(result.isFinal){
-          const uncertain=seekDuringSpeech||inSeek||speechEpoch!==seekEpoch;
-          const end=uncertain?(speechAnchor??lastStableTime):time();
-          const begin=uncertain?end:(speechStart===null?end:Math.min(speechStart,end));
-          ingest(s,'speech',begin,end,uncertain);
-          speechStart=null;speechAnchor=null;speechEpoch=seekEpoch;seekDuringSpeech=false;hadInterim=false;failures=0;
+          const end=seekFlush?seekFlush.end:time();
+          const begin=Math.min(speechStart??end,end);
+          // A delayed final result from the old recognition session belongs to the old video position.
+          ingest(s,'speech',begin,end,!!seekFlush);
+          speechStart=null;interimText='';lastInterimTime=null;failures=0;
+          if(seekFlush)seekFlush.finalReceived=true;
         }else{
-          if(speechStart===null){speechStart=inSeek?lastStableTime:time();speechAnchor=speechStart;speechEpoch=seekEpoch;seekDuringSpeech=seekDuringSpeech||inSeek;}
-          hadInterim=true;partial+=s+' ';
+          if(speechStart===null)speechStart=seekFlush?seekFlush.end:time();
+          partial+=s+' ';
         }
       }
+      interimText=partial.trim();if(interimText)lastInterimTime=seekFlush?seekFlush.end:time();
       $('vc-interim').textContent=partial;
     };
     r.onerror=e=>{
@@ -182,14 +184,26 @@
     };
     r.onend=()=>{
       if(token!==generation)return;
-      recognition=null;$('vc-interim').textContent='';
+      const flushing=!!seekFlush;
+      if(flushing&&interimText.trim()){
+        // Preserve the last partial text if the engine does not finalize it.
+        const end=seekFlush.end;
+        add(interimText,'speech-interim',Math.min(speechStart??end,end),end,'note',true);
+      }
+      recognition=null;seekFlush=null;interimText='';lastInterimTime=null;speechStart=null;$('vc-interim').textContent='';
       if(wanted&&active()&&project===clipProjectId){
-        if(Date.now()-startedAt>5000)failures=0;else failures++;
+        if(!flushing){if(Date.now()-startedAt>5000)failures=0;else failures++;}
         if(failures>8){stop();status('A diktálás többször megszakadt. Indítsd újra.');return;}
-        status('Diktálás újracsatlakozik…');retry=setTimeout(()=>listen(token),500);
+        status('Diktálás automatikusan újracsatlakozik…');scheduleListen(flushing?150:500);
       }
     };
     try{r.start();}catch(e){stop();status('Nem sikerült elindítani: '+e.message);}
+  }
+  function scheduleListen(delay=150){
+    clearTimeout(retry);
+    if(!wanted||!active()||recognition||inSeek||video().seeking)return;
+    const token=generation;
+    retry=setTimeout(()=>{retry=null;listen(token);},delay);
   }
   function exportNotes(){
     sync();const blob=new Blob([JSON.stringify({version:1,projectId:project,projectTitle:$('clip-project-title').value,observations:notes},null,2)],{type:'application/json'});
@@ -211,17 +225,21 @@
   if(!Speech)status('A böngészőben nincs beszédfelismerés; a szöveges bevitel használható.');
   const observer=new MutationObserver(()=>{if(!active()){if(wanted)stop();}else sync();});
   observer.observe($('view-clip-editor'),{attributes:true,attributeFilter:['class']});
-  video().addEventListener('emptied',()=>{if(wanted)stop();sync();});
+  video().addEventListener('emptied',()=>{if(wanted)stop();inSeek=false;lastStableTime=0;sync();});
   video().addEventListener('timeupdate',()=>{if(!inSeek&&!video().seeking)lastStableTime=time();});
   video().addEventListener('seeking',()=>{
-    if(!inSeek){inSeek=true;seekEpoch++;}
-    if(speechStart!==null||hadInterim){seekDuringSpeech=true;if(speechAnchor===null)speechAnchor=lastStableTime;}
-    else if(!seekDuringSpeech){speechEpoch=seekEpoch;}
-    if(wanted)status('Diktálás aktív · videó tekerése…');
+    inSeek=true;clearTimeout(retry);retry=null;
+    if(!wanted)return;
+    if(recognition&&!seekFlush){
+      seekFlush={end:Math.max(speechStart??0,lastInterimTime??0,lastStableTime),finalReceived:false};
+      // Flush the old utterance before automatically starting a new recognition session.
+      try{recognition.stop();}catch(e){try{recognition.abort();}catch(_){}}
+    }
+    status('Tekerés · diktálás automatikusan folytatódik…');
   });
   video().addEventListener('seeked',()=>{
     inSeek=false;lastStableTime=time();
-    if(wanted)status('Diktálás aktív · új videópozíció: '+stamp(time()));
+    if(wanted){status('Új videópozíció: '+stamp(time())+' · diktálás automatikus folytatása');scheduleListen();}
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&wanted)stop();});
   window.addEventListener('pagehide',stop);
