@@ -1186,7 +1186,7 @@
 <p style="color:var(--text-muted);font-size:13px;margin:8px 0">Magyar böngészős diktálás. A beszédet a böngésző szolgáltatója feldolgozhatja. A napló ezen a böngészőn tárolódik; a jelenethez csatolt szöveg a meglévő mentéssel kerül a projektbe. Nincs még AI-értelmezés.</p>
 <div class="vc-actions"><button type="button" class="btn-arch-action btn-arch-stat" id="vc-start">Diktálás indítása</button><button type="button" class="btn-arch-action" id="vc-stop" disabled>Diktálás leállítása</button><button type="button" class="btn-arch-action" id="vc-highlight">★ Kiemelés</button><button type="button" class="btn-arch-action" id="vc-propose">Jelenetjavaslat</button><button type="button" class="btn-arch-action" id="vc-export">Hangnapló JSON</button></div>
 <p id="vc-status" role="status" aria-live="polite" style="color:var(--green-accent);margin:8px 0">Diktálás áll.</p><div id="vc-interim" style="color:var(--text-muted);min-height:20px;user-select:text"></div>
-<p style="font-size:13px;margin:8px 0">Parancsok, külön mondatban: „Jelenet indul” · „Jelenet vége” · „Ezt vágjuk ki” · „Ezt emeljük ki”. Visszatekerés után indítsd újra a diktálást. A vágást mentés előtt ellenőrizd.</p>
+<p style="font-size:13px;margin:8px 0">Parancsok: „Jelenet indul” · „Jelenet vége” · „Ezt vágjuk ki” · „Ezt emeljük ki”. Az utóbbi kettő a megfigyelés végén is használható. Tekeréskor a diktálás aktív marad; a tekerésen átnyúló megfigyelés időpontját ellenőrizd. A vágást mentés előtt ellenőrizd.</p>
 <textarea id="vc-input" rows="2" placeholder="Kézi megfigyelés vagy tesztparancs"></textarea><div class="vc-actions"><button type="button" class="btn-arch-action" id="vc-add">Megfigyelés rögzítése</button><span id="vc-count" style="align-self:center;color:var(--text-muted)">0 megfigyelés</span></div>
 <div id="vc-list" style="max-height:300px;overflow:auto"></div></details></section>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
@@ -8640,6 +8640,6 @@ function opponentAnalysisBuildReport(){
     </script>
     <script src="./stat-jatekosadatok.js"></script>
     <script src="./stat-havi-jelenlet.js"></script>
-    <script src="./ai-video-coach.js"></script>
+    <script src="./ai-video-coach.js?v=2"></script>
 </body>
 </html>
