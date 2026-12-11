@@ -962,6 +962,7 @@
                     <h3 style="color:#d5b3f3;">STAT</h3>
                     <p>Csapat- és játékosstatisztikák az összes mérkőzésből</p>
                 </div>
+                <div class="menu-card" onclick="kezistatOpenShotLab()" style="background:rgba(28,216,138,.055);"><i class="fas fa-bullseye" style="color:#52e6a5"></i><h3 style="color:#a1f3ce">3D SHOT LAB</h3><p>3D lövésanimáció, forgatható kamera és kaputérkép</p></div>
                 <div class="menu-card blue" onclick="showScreen('view-team-dynamics')">
                     <i class="fas fa-project-diagram" style="color:#54c4d0"></i>
                     <h3>Csapatdinamika</h3>
@@ -1959,6 +1960,7 @@ KOVÁCS DÁVID MÁTÉ
         }
         function updateCloudUI(message = '') {
             window.kezistatPlaybookAuthChanged?.();
+            window.kezistatShotLabAuthChanged?.();
             updateLoginGate();
             const pill = document.getElementById('cloud-status-pill');
             const home = document.getElementById('home-cloud-status');
@@ -2584,6 +2586,7 @@ KOVÁCS DÁVID MÁTÉ
 
         // --- NAVIGÁCIÓ ---
         function showScreen(screenId) {
+            if(screenId!=='view-shot-lab')window.kezistatCloseShotLab?.();
             document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
             if(screenId === 'view-team-manager') loadTeamManagerUI();
             if(screenId === 'view-match-setup') populateTeamSelectors();
@@ -8687,5 +8690,57 @@ function opponentAnalysisBuildReport(){
 <p class="pb-muted">A táblán létrehozott mozgássor a Playbookban menthető és visszajátszható. A videókhoz ebben a verzióban linket lehet csatolni.</p>
 </div></div>
 <script src="./playbook.js?v=6"></script>
+<div class="screen" id="view-shot-lab" style="padding:10px">
+<div style="display:flex;align-items:center;gap:12px;margin:6px 0 12px;flex-wrap:wrap"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><span id="shot-lab-parent-status" role="status" style="color:var(--text-muted);font-size:13px"></span></div>
+<iframe id="shot-lab-frame" title="KéziStat 3D Shot Lab" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" style="border:0;width:100%;height:calc(100dvh - 125px);min-height:450px;background:#0b1116;border-radius:12px" src="about:blank"></iframe>
+</div>
+<script>
+(()=>{
+'use strict';
+let owner=null, request=0;
+const $=id=>document.getElementById(id);
+const frame=()=>$('shot-lab-frame');
+const active=()=>$('view-shot-lab').classList.contains('active');
+const status=s=>{$('shot-lab-parent-status').textContent=s;};
+const context=()=>cloudClient&&cloudUser?.id?{id:cloudUser.id,client:cloudClient}:null;
+const same=()=>{const c=context();return !!owner&&owner.id===c?.id&&owner.client===c?.client;};
+window.kezistatCloseShotLab=()=>{if(!owner)return;request++;owner=null;frame().src='about:blank';status('');};
+window.kezistatShotLabAuthChanged=()=>{if(owner&&!same()){window.kezistatCloseShotLab();if(active())showScreen('view-home');}};
+window.kezistatOpenShotLab=()=>{
+ const c=context();if(!c){alert('A 3D Shot Labhoz jelentkezz be a KéziStatba.');return;}
+ if(owner)window.kezistatCloseShotLab();
+ owner=c;showScreen('view-shot-lab');status('3D Shot Lab betöltése…');frame().src='./shot-lab.html?v=1';
+};
+function pick(obj,keys){const out={};for(const k of keys)if(obj&&obj[k]!==undefined)out[k]=obj[k];return out;}
+function shotsOnly(data){
+ const matches=Array.isArray(data?.matches)?data.matches:[];
+ return {matches:matches.filter(m=>m&&typeof m==='object').map(m=>({
+  ...pick(m,['id','date','matchName','homeName','awayName','homeAgeGroup','awayAgeGroup']),
+  homeRoster:(Array.isArray(m.homeRoster)?m.homeRoster:[]).filter(Boolean).map(p=>pick(p,['num','name'])),
+  awayRoster:(Array.isArray(m.awayRoster)?m.awayRoster:[]).filter(Boolean).map(p=>pick(p,['num','name'])),
+  events:(Array.isArray(m.events)?m.events:[]).filter(e=>e&&e.group==='shot').map(e=>pick(e,['id','group','team','playerNum','playerName','playerPosition','result','detailsFrom','detailsTo','shotZone','shotWing','shotFinish','shotType','period','seconds']))
+ }))};
+}
+window.addEventListener('message',async e=>{
+ if(e.source!==frame().contentWindow||e.origin!=='null'||!active()||!same())return;
+ if(e.data?.type==='kezistat-shotlab-close'){showScreen('view-home');return;}
+ if(e.data?.type!=='kezistat-shotlab-request')return;
+ const token=++request;status('Felhőben archivált mérkőzések betöltése…');
+ try{
+  const {data,error}=await owner.client.from('handball_state').select('data').eq('user_id',owner.id).maybeSingle();
+  if(error)throw error;
+  if(token!==request||!same()||!active())return;
+  const database=shotsOnly(data?.data);
+  // Sandboxed iframe has an opaque origin; its exact WindowProxy is checked above.
+  frame().contentWindow.postMessage({type:'kezistat-shotlab-data',database},'*');
+  status('Felhőből betöltve · '+database.matches.length+' archivált mérkőzés');
+ }catch(err){
+  if(token!==request||!same()||!active())return;
+  const message='Felhőbetöltési hiba: '+(err?.message||String(err));
+  status(message);frame().contentWindow.postMessage({type:'kezistat-shotlab-error',message},'*');
+ }
+});
+})();
+</script>
 </body>
 </html>
