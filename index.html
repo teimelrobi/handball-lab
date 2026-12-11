@@ -8688,7 +8688,7 @@ function opponentAnalysisBuildReport(){
 <path d="M83 12 A174 174 0 0 0 257 186 H343 A174 174 0 0 0 517 12" fill="#527e87" stroke="#fff" stroke-width="2.5"/>
 <path d="M10 109 Q65 272 257 273 H343 Q535 272 590 109" fill="none" stroke="#fff" stroke-dasharray="9 7" stroke-width="2.5"/>
 <path d="M256 12 V3 H344 V12" fill="none" stroke="#fff" stroke-width="6"/><path d="M256 3 H344" stroke="#b84242" stroke-width="5" stroke-dasharray="11 11"/><path d="M285 215 H315 M290 128 H310" stroke="#fff" stroke-width="2.5"/><g id="pb-drawing"></g></svg>
-<div class="pb-actions"><span id="pb-step-count" class="pb-muted"></span><div id="pb-frames" class="pb-actions" style="margin:0"></div><button id="pb-add-frame" class="pb-button">+ Következő lépés</button><button id="pb-remove-frame" class="pb-button">Lépés törlése</button><button id="pb-play" class="pb-button pb-primary">▶ Animáció</button></div>
+<div class="pb-actions"><span id="pb-step-count" class="pb-muted"></span><div id="pb-frames" class="pb-actions" style="margin:0"></div><button id="pb-add-frame" class="pb-button">+ Következő lépés</button><button id="pb-remove-frame" class="pb-button">Lépés törlése</button><button id="pb-play" class="pb-button pb-primary">▶ Animáció</button><button id="pb-open-3d" class="pb-button pb-primary">◉ 3D / Játékosnézet</button></div>
 <div class="pb-grid"><label class="pb-field">Lépés szakmai leírása<textarea id="pb-step-note" rows="3" placeholder="Ki, hová mozog és miért?"></textarea></label><label class="pb-field">Átmenet a következő lépéshez (mp)<input type="number" id="pb-duration" min="0.5" max="15" step="0.5" value="2"></label></div>
 </div><aside class="pb-variant-sidebar pb-item" aria-label="Mozgásváltozatok">
 <div class="pb-variant-header"><h3>Változatok</h3><span class="pb-muted" id="pb-variant-count"></span></div>
@@ -8711,7 +8711,28 @@ function opponentAnalysisBuildReport(){
 <div class="pb-grid"><label class="pb-field">Mérkőzésvideó URL<input id="pb-video" type="url" placeholder="https://..."></label><label class="pb-field">Korábbi animáció URL<input id="pb-tacticalVideo" type="url" placeholder="https://..."></label></div>
 <p class="pb-muted">A táblán létrehozott mozgássor a Playbookban menthető és visszajátszható. A videókhoz ebben a verzióban linket lehet csatolni.</p>
 </div></div>
-<script src="./playbook.js?v=7"></script>
+<dialog id="pb3-dialog" aria-labelledby="pb3-title">
+<div class="pb3-shell">
+<div class="pb3-heading"><div><p class="pb-muted">PLAYBOOK · 3D JÁTÉKOSNÉZET · TESZT</p><h2 id="pb3-title"></h2></div><button id="pb3-close" class="pb-button">Bezárás ✕</button></div>
+<div class="pb3-toolbar"><label class="pb-field">Kameranézet<select id="pb3-mode"><option value="player">Játékos szemszöge</option><option value="overview">3D edzői nézet</option></select></label><label class="pb-field">Játékos<select id="pb3-player"></select></label><button id="pb3-camera-reset" class="pb-button">Kamera alaphelyzet</button><label class="pb3-check"><input id="pb3-labels" type="checkbox" checked> Posztok és jelek</label><label class="pb3-check"><input id="pb3-paths" type="checkbox"> Taktikai nyilak</label></div>
+<canvas id="pb3-canvas" width="1280" height="720" tabindex="0" aria-label="Háromdimenziós kézilabdapálya, húzással forgatható kamera"></canvas>
+<div class="pb3-meta"><span id="pb3-info"></span><span id="pb3-note"></span></div>
+<div class="pb3-controls"><button id="pb3-play" class="pb-button pb-primary">▶ Lejátszás</button><button id="pb3-reset" class="pb-button">Újrakezdés</button><input id="pb3-time" aria-label="Animáció idővonala" type="range" min="0" max="1000" value="0" step="1"></div>
+<p class="pb-muted">Húzd a képet a körbenézéshez (egérrel vagy ujjal); görgővel nagyíthatsz. A kamera követi a kiválasztott játékost. A mentett taktikai változatot csak megjelenítjük, nem módosítjuk. Sematikus 3D modellek, nem valódi VR-szemüveges üzemmód.</p>
+</div></dialog>
+<style>
+#pb3-dialog{width:min(1360px,96vw);max-width:96vw;max-height:96dvh;padding:0;border:1px solid #36515b;background:#101b24;color:#edf5f5;border-radius:14px;overflow:auto}
+#pb3-dialog::backdrop{background:#070b12d9}
+.pb3-shell{padding:16px;display:grid;gap:12px}
+.pb3-heading,.pb3-toolbar,.pb3-controls,.pb3-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pb3-heading{justify-content:space-between}.pb3-heading h2,.pb3-heading p{margin:0}.pb3-heading h2{font-size:clamp(16px,2vw,24px)}
+.pb3-toolbar .pb-field{min-width:145px;margin:0}.pb3-check{display:flex;align-items:center;gap:6px;font-size:13px}.pb3-check input{width:auto;accent-color:#24d995}
+#pb3-canvas{display:block;width:100%;height:auto;max-height:63dvh;object-fit:contain;background:#121d24;border-radius:10px;touch-action:none;cursor:grab}#pb3-canvas:active{cursor:grabbing}
+.pb3-controls input[type=range]{flex:1;min-width:110px;accent-color:#24d995}.pb3-meta{font-size:13px;color:#c0d7d9;justify-content:space-between}.pb3-meta #pb3-note{white-space:pre-wrap;overflow-wrap:anywhere;max-width:65%}
+@media(max-width:700px){.pb3-shell{padding:10px;gap:8px}.pb3-toolbar{gap:7px}.pb3-toolbar .pb-field{min-width:125px;flex:1}#pb3-canvas{max-height:52dvh}}
+</style>
+<script src="./playbook-player-view.js?v=1"></script>
+<script src="./playbook.js?v=8"></script>
 <div class="screen" id="view-shot-lab" style="padding:10px">
 <div style="display:flex;align-items:center;gap:12px;margin:6px 0 12px;flex-wrap:wrap"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><span id="shot-lab-parent-status" role="status" style="color:var(--text-muted);font-size:13px"></span></div>
 <iframe id="shot-lab-frame" title="KéziStat 3D Shot Lab" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" style="border:0;width:100%;height:calc(100dvh - 125px);min-height:450px;background:#0b1116;border-radius:12px" src="about:blank"></iframe>
