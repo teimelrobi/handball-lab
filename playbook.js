@@ -126,7 +126,7 @@ function activeFrames(id=variantId,seen=new Set()){
 function frame(){return activeFrames()[frameIndex];}
 function isShared(f=frame()){return !ownFrames().includes(f);}
 function isForkStart(f=frame()){return draft.variants.some(v=>v.frames[0]===f);}
-function changeVariant(id){stop();collect();variantId=id;frameIndex=0;arrowStart=null;selectedArrow=-1;render();}
+function changeVariant(id){if(!draft||busy||id===variantId||!variant(id))return;stop();collect();const previousStep=frameIndex;variantId=id;const frames=activeFrames();const forkIndex=frames.indexOf(ownFrames()[0]);frameIndex=Math.min(frames.length-1,Math.max(previousStep,forkIndex));arrowStart=null;selectedArrow=-1;drag=null;render();}
 function addVariant(){
  stop();collect();const from=frame(),n=(draft.nextVariantNumber||Math.max(1,...draft.variants.map(v=>v.number||1))+1);
  draft.nextVariantNumber=n+1;
@@ -141,12 +141,25 @@ function removeVariant(){
  if(!confirm('Törlöd ezt a változatot és saját lépéseit?'))return;
  stop();collect();const parent=variant().parentId;draft.variants=draft.variants.filter(v=>v.id!==variantId);variantId=parent;frameIndex=0;dirty=true;render();
 }
-function renderVariants(){
- const select=$('pb-variant-select');select.replaceChildren();
- for(const [id,n,v] of [['base',1,draft.baseVariant],...draft.variants.map(v=>[v.id,v.number,v])]){
-  const o=el('option','V'+n+' – '+(v.name||'Névtelen'));o.value=id;select.append(o);
+function renderVariantList(){
+ const host=$('pb-variant-list');host.replaceChildren();
+ const entries=[['base',1,draft.baseVariant],...draft.variants.map(v=>[v.id,v.number,v])];
+ const byId=new Map(entries.map(e=>[e[0],e]));
+ for(const [id,n,v] of entries){
+  const b=button('',()=>changeVariant(id));b.classList.add('pb-variant-card');b.classList.toggle('pb-selected',id===variantId);
+  b.setAttribute('aria-pressed',String(id===variantId));b.setAttribute('data-variant-id',id);
+  const number=el('span','V'+n);number.className='pb-variant-number';
+  const content=el('span');content.className='pb-variant-content';
+  const name=el('strong',v.name||'Névtelen');name.className='pb-variant-name';
+  const parent=byId.get(v.parentId);
+  const meta=el('small',id==='base'?'Alapváltozat':(parent?'V'+parent[1]+' elágazása':'Változat'));
+  content.append(name,meta);b.append(number,content);host.append(b);
  }
- select.value=variantId;$('pb-delete-variant').disabled=variantId==='base';
+ $('pb-variant-count').textContent=entries.length+' változat';
+}
+function renderVariants(){
+ renderVariantList();
+ $('pb-delete-variant').disabled=variantId==='base';
  for(const k of variantFields)$('pb-v-'+k).value=variant()[k]||'';
  $('pb-variant-info').textContent=isShared()?'Közös lépés · a módosítás minden kapcsolódó változatban látszik.':isForkStart()?'Döntési pont · közös játékospozíciók, saját nyilak és jelölések. A pozíciók a szülőváltozatban szerkeszthetők.':'Saját lépés az aktuális változatban.';
  $('pb-add-frame').disabled=isShared();$('pb-remove-frame').disabled=isShared()||isForkStart();
@@ -310,9 +323,9 @@ function validPlay(p){
 async function importAll(e){const f=e.target.files?.[0];e.target.value='';if(!f||busy)return;lock(true);try{const raw=JSON.parse(await f.text()),a=Array.isArray(raw)?raw:raw.plays;if(!Array.isArray(a)||!a.every(validPlay))throw Error('Nem érvényes Playbook fájl.');const count=await addToLibrary(a);renderList();alert(count+' új mozgás importálva. Az azonos azonosítójú mozgásokat nem írtuk felül.');}catch(e){alert('Importálási hiba: '+errorMessage(e)+' · Az esetleg már mentett mozgások megmaradtak.');}finally{lock(false);}}
 fillSelect('pb-category',categories);fillSelect('pb-defense',defenses);fillSelect('pb-filter',defenses);
 $('pb-new').onclick=()=>open();$('pb-existing').onclick=list;$('pb-back-list').onclick=()=>navigate('view-playbook');$('pb-back-edit').onclick=leave;$('pb-save').onclick=save;$('pb-search').oninput=renderList;$('pb-filter').onchange=renderList;$('pb-add-frame').onclick=addFrame;$('pb-remove-frame').onclick=removeFrame;$('pb-play').onclick=play;$('pb-export').onclick=exportAll;$('pb-import').onchange=importAll;
-$('pb-variant-select').onchange=()=>changeVariant($('pb-variant-select').value);$('pb-add-variant').onclick=addVariant;$('pb-delete-variant').onclick=removeVariant;
+$('pb-add-variant').onclick=()=>{addVariant();$('pb-v-name').focus();$('pb-v-name').select();};$('pb-delete-variant').onclick=removeVariant;
 for(const k of variantFields)$('pb-v-'+k).addEventListener('input',()=>{dirty=true;});
-$('pb-v-name').addEventListener('change',()=>{if(!draft)return;variant().name=$('pb-v-name').value.trim();const option=[...$('pb-variant-select').options].find(o=>o.value===variantId);if(option)option.textContent='V'+(variantId==='base'?1:variant().number)+' – '+(variant().name||'Névtelen');});
+$('pb-v-name').addEventListener('input',()=>{if(!draft||busy)return;variant().name=$('pb-v-name').value.trim();renderVariantList();});
 for(const m of modes)$('pb-mode-'+m).onclick=()=>setMode(m);
 for(const k of ['name','category','defense','folder','description','video','tacticalVideo','step-note','duration'])$('pb-'+k).addEventListener('input',()=>{dirty=true;});
 $('pb-board').addEventListener('pointerdown',down);$('pb-board').addEventListener('pointermove',move);$('pb-board').addEventListener('pointerup',up);$('pb-board').addEventListener('pointercancel',up);
@@ -322,5 +335,5 @@ $('pb-export-draft').onclick=exportDraft;
 $('pb-import-seed').onclick=async()=>{if(busy)return;try{lock(true);const count=await addToLibrary(seed);renderList();alert(count?'Csurgó bal importálva.':'A Csurgó bal már megtalálható.');}catch(e){alert(errorMessage(e));}finally{lock(false);}};
 $('pb-refresh-cloud').onclick=list;
 window.kezistatOpenPlaybook=async()=>{if(busy)return;try{lock(true);if(typeof initCloud==='function')await initCloud();scope=context();cloudRows=[];cloudLoaded=false;dirty=false;draft=null;storageError=false;navigate('view-playbook');cloudStatus(scope?'Felhő betöltése…':'Helyi mód · felhőmentéshez jelentkezz be a KéziStatba.');if(scope){await loadCloud();cloudStatus('Felhő · szinkronizálva');}}catch(e){cloudStatus('Felhőbetöltési hiba: '+errorMessage(e)+' · Nyisd meg újra a Playbookot.');}finally{lock(false);}};
-window.kezistatPlaybookAuthChanged=()=>{if(sameScope())return;const open=['view-playbook','view-playbook-list','view-playbook-edit'].some(id=>$(id)?.classList.contains('active'));stop();cloudRows=[];cloudLoaded=false;draft=null;dirty=false;for(const k of ['name','category','defense','folder','description','video','tacticalVideo','step-note','duration',...variantFields.map(k=>'v-'+k)])$('pb-'+k).value='';$('pb-list').replaceChildren();$('pb-drawing').replaceChildren();$('pb-variant-select').replaceChildren();$('pb-frames').replaceChildren();if(open)showScreen('view-home');};
+window.kezistatPlaybookAuthChanged=()=>{if(sameScope())return;const open=['view-playbook','view-playbook-list','view-playbook-edit'].some(id=>$(id)?.classList.contains('active'));stop();cloudRows=[];cloudLoaded=false;draft=null;dirty=false;for(const k of ['name','category','defense','folder','description','video','tacticalVideo','step-note','duration',...variantFields.map(k=>'v-'+k)])$('pb-'+k).value='';$('pb-list').replaceChildren();$('pb-drawing').replaceChildren();$('pb-variant-list').replaceChildren();$('pb-variant-count').textContent='';$('pb-frames').replaceChildren();if(open)showScreen('view-home');};
 })();

@@ -8632,6 +8632,23 @@ function opponentAnalysisBuildReport(){
 <style>
 #view-playbook,#view-playbook-list,#view-playbook-edit{padding:clamp(12px,2vw,28px)}
 .pb-shell{width:min(1200px,100%);margin:0 auto}
+#view-playbook-edit .pb-shell{width:min(1440px,100%)}
+.pb-editor-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,290px);gap:16px;align-items:start}
+.pb-editor-main{min-width:0}
+.pb-variant-sidebar{position:sticky;top:10px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pb-variant-header{display:flex;justify-content:space-between;align-items:center;gap:8px}.pb-variant-header h3{margin:0}
+.pb-variant-list{display:flex;flex-direction:column;gap:7px;max-height:360px;overflow:auto;padding:2px}
+.pb-variant-card.pb-button{justify-content:flex-start;text-align:left;gap:10px;width:100%;padding:10px;min-height:60px}
+.pb-variant-number{flex:none;padding:6px;border-radius:6px;background:#0d1a23;color:#b9f1d8;min-width:33px;text-align:center;font-size:13px}
+.pb-variant-content{display:flex;flex-direction:column;min-width:0;gap:3px;overflow-wrap:anywhere}
+.pb-variant-content small{font-size:11px;font-weight:400;opacity:.76}
+.pb-variant-name{font-size:14px;line-height:1.35}
+.pb-variant-sidebar .pb-grid{grid-template-columns:minmax(0,1fr)}
+.pb-variant-sidebar p{margin:0}
+.pb-variant-sidebar .pb-variant-delete{color:#ffb5b5;border-color:#69474b;background:#2c2025;font-size:12px;margin-top:8px}
+.pb-variant-sidebar button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:850px){.pb-editor-layout{grid-template-columns:minmax(0,1fr)}.pb-variant-sidebar{grid-row:1;position:static}.pb-variant-list{flex-direction:row;overflow-x:auto;max-height:none}.pb-variant-card.pb-button{width:auto;min-width:145px;max-width:230px;flex-shrink:0}.pb-variant-sidebar .pb-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}}
+
 .pb-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .pb-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 15px;border:1px solid var(--border-color);border-radius:8px;background:#1a2934;color:#fff;text-decoration:none;font-weight:650;cursor:pointer;white-space:normal}
 .pb-button:hover,.pb-selected{background:#176449!important;border-color:var(--green-accent)!important}
@@ -8662,19 +8679,7 @@ function opponentAnalysisBuildReport(){
 <button class="back-btn" id="pb-back-edit">← Playbook</button><h2 class="page-title">Mozgás szerkesztése</h2>
 <div class="pb-grid"><label class="pb-field">Mozgás neve<input id="pb-name" placeholder="Pl. 25-ös" maxlength="150"></label><label class="pb-field">Kategória<select id="pb-category"></select></label><label class="pb-field">Védekezés ellen<select id="pb-defense"></select></label><label class="pb-field">Mappa / figuracsalád<input id="pb-folder" placeholder="Pl. Csurgó"></label></div>
 <div class="pb-actions"><button class="pb-button pb-primary" id="pb-save">Mentés</button><button class="pb-button" id="pb-export-draft">Piszkozat JSON-export</button><span id="pb-status" role="status" aria-live="polite"></span></div>
-<section class="pb-item"><h3>Változatok és döntési pontok</h3>
-<div class="pb-actions"><label class="pb-field" style="min-width:220px;flex:1">Aktuális változat<select id="pb-variant-select"></select></label><button class="pb-button pb-primary" id="pb-add-variant">+ Új változat innen</button><button class="pb-button" id="pb-delete-variant">Változat törlése</button></div>
-<p class="pb-muted" id="pb-variant-info"></p><p class="pb-muted">A lépéssoron válaszd ki a döntési pontot, majd az „Új változat innen” gombot. A korábbi közös lépéseket nem kell lemásolni. A döntési ponton saját nyilakat rajzolhatsz, a kiinduló játékospozíciók közösek.</p>
-<details><summary style="cursor:pointer;font-weight:650">Változat szakmai adatai</summary><div class="pb-grid">
-<label class="pb-field">Változat neve<input id="pb-v-name" placeholder="Lövés / beálló / továbbpassz"></label>
-<label class="pb-field">Prioritás<select id="pb-v-priority"><option value="">Nincs megadva</option><option>Elsődleges</option><option>Másodlagos</option><option>Harmadlagos</option><option>Egyéb</option></select></label>
-<label class="pb-field">Mikor alkalmazzuk?<textarea id="pb-v-condition" rows="2" placeholder="A védelem reakciója"></textarea></label>
-<label class="pb-field">Döntéshozó<input id="pb-v-decisionMaker" placeholder="Pl. irányító"></label>
-<label class="pb-field">Kulcsfeladat<textarea id="pb-v-keyTask" rows="2"></textarea></label>
-<label class="pb-field">Mit figyeljen a játékos?<textarea id="pb-v-watch" rows="2"></textarea></label>
-<label class="pb-field">Gyakori hiba<textarea id="pb-v-mistake" rows="2"></textarea></label>
-<label class="pb-field">Videópélda (URL)<input id="pb-v-video" type="url" placeholder="https://..."></label>
-</div></details></section>
+<div class="pb-editor-layout"><div class="pb-editor-main">
 <div class="pb-actions"><button class="pb-button" id="pb-mode-move">Játékos / labda mozgatása</button><button class="pb-button" id="pb-mode-run">Egyenes futásnyíl</button><button class="pb-button" id="pb-mode-pass">Egyenes passznyíl</button><button class="pb-button" id="pb-mode-curve-run">Íves futásnyíl</button><button class="pb-button" id="pb-mode-curve-pass">Íves passznyíl</button><button class="pb-button" id="pb-mode-arrowmove">Nyíl mozgatása</button><button class="pb-button" id="pb-mode-bend">Ív alakítása</button><button class="pb-button" id="pb-mode-feint-left">↜ Csel balra</button><button class="pb-button" id="pb-mode-feint-right">↝ Csel jobbra</button><button class="pb-button" id="pb-mode-shot">↗ Lövésnyíl</button><button class="pb-button" id="pb-mode-screen">⊤ Zárás</button><button class="pb-button" id="pb-mode-erase">Nyíl / jelölés törlése</button><button class="pb-button" id="pb-clear-arrows">Minden nyíl törlése</button></div>
 <p class="pb-muted">Kék: támadók · piros: védők · zöld: kapus · sárga: labda. A játékos körében lévő labda automatikusan vele mozog (sárga gyűrű jelzi a labdabirtokost). A labdát önállóan is áthúzhatod. Csel: válassz bal vagy jobb irányt, majd koppints a játékosra. A sárga cseljel a játékossal együtt mozog; az irány a kapu felé néző játékos bal/jobb oldala. Újabb azonos koppintással törölhető. Egyenes nyíl: két koppintás. Íves nyíl: szabadkézi húzás. Ív alakítása: fogd meg a vonalat, és húzd a kívánt irányba. Az animációhoz a futásnyilat a játékos, a passznyilat a labda közeléből indítsd, majd adj hozzá következő lépést. Lövés: koppints a labda mellé, majd a kapura; a következő lépésben a labda a célpontba kerül. Zárás: koppints a játékosra, majd a zárás irányába; a T jelet húzással forgathatod. A kapu felül van; a bal és jobb oldal a támadó csapat nézőpontja.</p>
 <svg id="pb-board" viewBox="0 0 600 360" xmlns="http://www.w3.org/2000/svg" aria-label="Szerkeszthető kézilabda taktikai tábla">
@@ -8685,11 +8690,28 @@ function opponentAnalysisBuildReport(){
 <path d="M256 12 V3 H344 V12" fill="none" stroke="#fff" stroke-width="6"/><path d="M256 3 H344" stroke="#b84242" stroke-width="5" stroke-dasharray="11 11"/><path d="M285 215 H315 M290 128 H310" stroke="#fff" stroke-width="2.5"/><g id="pb-drawing"></g></svg>
 <div class="pb-actions"><span id="pb-step-count" class="pb-muted"></span><div id="pb-frames" class="pb-actions" style="margin:0"></div><button id="pb-add-frame" class="pb-button">+ Következő lépés</button><button id="pb-remove-frame" class="pb-button">Lépés törlése</button><button id="pb-play" class="pb-button pb-primary">▶ Animáció</button></div>
 <div class="pb-grid"><label class="pb-field">Lépés szakmai leírása<textarea id="pb-step-note" rows="3" placeholder="Ki, hová mozog és miért?"></textarea></label><label class="pb-field">Átmenet a következő lépéshez (mp)<input type="number" id="pb-duration" min="0.5" max="15" step="0.5" value="2"></label></div>
+</div><aside class="pb-variant-sidebar pb-item" aria-label="Mozgásváltozatok">
+<div class="pb-variant-header"><h3>Változatok</h3><span class="pb-muted" id="pb-variant-count"></span></div>
+<div id="pb-variant-list" class="pb-variant-list" role="group" aria-label="Változat kiválasztása"></div>
+<label class="pb-field pb-variant-edit-name">Kijelölt változat neve<input id="pb-v-name" placeholder="Lövés / beálló / továbbpassz"></label>
+<button class="pb-button pb-primary" id="pb-add-variant">+ Új változat innen</button>
+<p class="pb-muted" id="pb-variant-info"></p><p class="pb-muted">Válaszd ki a döntési pontot a lépéssoron, majd adj hozzá új változatot.</p>
+<details><summary style="cursor:pointer;font-weight:650">Változat szakmai adatai</summary><div class="pb-grid">
+<label class="pb-field">Prioritás<select id="pb-v-priority"><option value="">Nincs megadva</option><option>Elsődleges</option><option>Másodlagos</option><option>Harmadlagos</option><option>Egyéb</option></select></label>
+<label class="pb-field">Mikor alkalmazzuk?<textarea id="pb-v-condition" rows="2" placeholder="A védelem reakciója"></textarea></label>
+<label class="pb-field">Döntéshozó<input id="pb-v-decisionMaker" placeholder="Pl. irányító"></label>
+<label class="pb-field">Kulcsfeladat<textarea id="pb-v-keyTask" rows="2"></textarea></label>
+<label class="pb-field">Mit figyeljen a játékos?<textarea id="pb-v-watch" rows="2"></textarea></label>
+<label class="pb-field">Gyakori hiba<textarea id="pb-v-mistake" rows="2"></textarea></label>
+<label class="pb-field">Videópélda (URL)<input id="pb-v-video" type="url" placeholder="https://..."></label>
+</div></details>
+<button class="pb-button pb-variant-delete" id="pb-delete-variant">Kijelölt változat törlése</button>
+</aside></div>
 <label class="pb-field">Teljes mozgás szakmai leírása<textarea id="pb-description" rows="4" placeholder="Cél, döntési pontok, elsődleges és másodlagos lehetőségek"></textarea></label>
 <div class="pb-grid"><label class="pb-field">Mérkőzésvideó URL<input id="pb-video" type="url" placeholder="https://..."></label><label class="pb-field">Korábbi animáció URL<input id="pb-tacticalVideo" type="url" placeholder="https://..."></label></div>
 <p class="pb-muted">A táblán létrehozott mozgássor a Playbookban menthető és visszajátszható. A videókhoz ebben a verzióban linket lehet csatolni.</p>
 </div></div>
-<script src="./playbook.js?v=6"></script>
+<script src="./playbook.js?v=7"></script>
 <div class="screen" id="view-shot-lab" style="padding:10px">
 <div style="display:flex;align-items:center;gap:12px;margin:6px 0 12px;flex-wrap:wrap"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><span id="shot-lab-parent-status" role="status" style="color:var(--text-muted);font-size:13px"></span></div>
 <iframe id="shot-lab-frame" title="KéziStat 3D Shot Lab" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" style="border:0;width:100%;height:calc(100dvh - 125px);min-height:450px;background:#0b1116;border-radius:12px" src="about:blank"></iframe>
