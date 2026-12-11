@@ -1958,6 +1958,7 @@ KOVÁCS DÁVID MÁTÉ
             else setLoginGateMessage('Regisztráció kész. Nézd meg az e-mail fiókodat a megerősítéshez.',true);
         }
         function updateCloudUI(message = '') {
+            window.kezistatPlaybookAuthChanged?.();
             updateLoginGate();
             const pill = document.getElementById('cloud-status-pill');
             const home = document.getElementById('home-cloud-status');
@@ -8644,20 +8645,20 @@ function opponentAnalysisBuildReport(){
 <div id="view-playbook" class="screen"><div class="pb-shell">
 <button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button>
 <h2 class="page-title"><i class="fas fa-book-open"></i> Playbook</h2>
-<p class="pb-muted" style="text-align:center;margin-bottom:20px">Saját taktikai mozgások, táblák, animációk és videópéldák.</p>
+<p class="pb-muted" style="text-align:center;margin-bottom:20px">Saját taktikai mozgások, táblák, animációk és videópéldák.</p><p id="pb-cloud-status" class="pb-muted" role="status" style="text-align:center"></p>
 <div class="menu-grid" style="margin:auto;max-width:760px">
 <button type="button" class="menu-card" style="color:var(--text-main)" id="pb-new"><i class="fas fa-plus-circle"></i><h3>Új mozgás</h3><p>Taktikai tábla és mozgássor szerkesztése</p></button>
 <button type="button" class="menu-card" style="color:var(--text-main)" id="pb-existing"><i class="fas fa-folder-open"></i><h3>Meglévő mozgások</h3><p>Mentett figurák megnyitása és szerkesztése</p></button>
-</div><p class="pb-muted" style="margin-top:24px;text-align:center">Playbook 0.5 · Tesztverzió · Helyi mentés, JSON biztonsági másolat.</p></div></div>
+</div><p class="pb-muted" style="margin-top:24px;text-align:center">Playbook 1.0 · Felhőmentés bejelentkezve, JSON biztonsági másolat.</p></div></div>
 <div id="view-playbook-list" class="screen"><div class="pb-shell">
 <button class="back-btn" id="pb-back-list">← Playbook</button><h2 class="page-title">Meglévő mozgások</h2>
 <div class="pb-grid"><label class="pb-field">Keresés<input id="pb-search" placeholder="Mozgás, kategória vagy leírás"></label><label class="pb-field">Védekezés elleni szűrés<select id="pb-filter"></select></label></div>
 <div class="pb-actions"><button class="pb-button" id="pb-export">JSON biztonsági mentés</button><label class="pb-button">JSON importálása<input type="file" id="pb-import" accept=".json,application/json" style="display:none"></label><span id="pb-list-count" class="pb-muted"></span></div>
-<div id="pb-list"></div></div></div>
+<p id="pb-list-cloud-status" class="pb-muted" role="status"></p><div class="pb-actions"><button class="pb-button" id="pb-refresh-cloud">Lista frissítése</button><button class="pb-button" id="pb-import-seed">Csurgó bal – korábbi videópélda importálása</button></div><div id="pb-list"></div></div></div>
 <div id="view-playbook-edit" class="screen"><div class="pb-shell">
 <button class="back-btn" id="pb-back-edit">← Playbook</button><h2 class="page-title">Mozgás szerkesztése</h2>
 <div class="pb-grid"><label class="pb-field">Mozgás neve<input id="pb-name" placeholder="Pl. 25-ös" maxlength="150"></label><label class="pb-field">Kategória<select id="pb-category"></select></label><label class="pb-field">Védekezés ellen<select id="pb-defense"></select></label><label class="pb-field">Mappa / figuracsalád<input id="pb-folder" placeholder="Pl. Csurgó"></label></div>
-<div class="pb-actions"><button class="pb-button pb-primary" id="pb-save">Mentés</button><span id="pb-status" role="status" aria-live="polite"></span></div>
+<div class="pb-actions"><button class="pb-button pb-primary" id="pb-save">Mentés</button><button class="pb-button" id="pb-export-draft">Piszkozat JSON-export</button><span id="pb-status" role="status" aria-live="polite"></span></div>
 <section class="pb-item"><h3>Változatok és döntési pontok</h3>
 <div class="pb-actions"><label class="pb-field" style="min-width:220px;flex:1">Aktuális változat<select id="pb-variant-select"></select></label><button class="pb-button pb-primary" id="pb-add-variant">+ Új változat innen</button><button class="pb-button" id="pb-delete-variant">Változat törlése</button></div>
 <p class="pb-muted" id="pb-variant-info"></p><p class="pb-muted">A lépéssoron válaszd ki a döntési pontot, majd az „Új változat innen” gombot. A korábbi közös lépéseket nem kell lemásolni. A döntési ponton saját nyilakat rajzolhatsz, a kiinduló játékospozíciók közösek.</p>
@@ -8685,6 +8686,6 @@ function opponentAnalysisBuildReport(){
 <div class="pb-grid"><label class="pb-field">Mérkőzésvideó URL<input id="pb-video" type="url" placeholder="https://..."></label><label class="pb-field">Korábbi animáció URL<input id="pb-tacticalVideo" type="url" placeholder="https://..."></label></div>
 <p class="pb-muted">A táblán létrehozott mozgássor a Playbookban menthető és visszajátszható. A videókhoz ebben a verzióban linket lehet csatolni.</p>
 </div></div>
-<script src="./playbook.js?v=5"></script>
+<script src="./playbook.js?v=6"></script>
 </body>
 </html>
