@@ -8713,25 +8713,26 @@ function opponentAnalysisBuildReport(){
 </div></div>
 <script src="./playbook.js?v=7"></script>
 <div class="screen" id="view-shot-lab" style="padding:10px">
-<div style="display:flex;align-items:center;gap:12px;margin:6px 0 12px;flex-wrap:wrap"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><span id="shot-lab-parent-status" role="status" style="color:var(--text-muted);font-size:13px"></span></div>
+<div style="display:flex;align-items:center;gap:12px;margin:6px 0 12px;flex-wrap:wrap"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><span id="shot-lab-parent-status" role="status" style="color:var(--text-muted);font-size:13px"></span><a id="shot-lab-video-download" class="pb-button pb-primary" style="display:none" download>↓ Elkészült videó letöltése</a></div>
 <iframe id="shot-lab-frame" title="KéziStat 3D Shot Lab" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" style="border:0;width:100%;height:calc(100dvh - 125px);min-height:450px;background:#0b1116;border-radius:12px" src="about:blank"></iframe>
 </div>
 <script>
 (()=>{
 'use strict';
-let owner=null, request=0;
+let owner=null, request=0, videoUrl="";
 const $=id=>document.getElementById(id);
 const frame=()=>$('shot-lab-frame');
 const active=()=>$('view-shot-lab').classList.contains('active');
 const status=s=>{$('shot-lab-parent-status').textContent=s;};
 const context=()=>cloudClient&&cloudUser?.id?{id:cloudUser.id,client:cloudClient}:null;
 const same=()=>{const c=context();return !!owner&&owner.id===c?.id&&owner.client===c?.client;};
-window.kezistatCloseShotLab=()=>{if(!owner)return;request++;owner=null;frame().src='about:blank';status('');};
+function clearVideo(){if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl='';const link=$('shot-lab-video-download');link.removeAttribute('href');link.removeAttribute('download');link.style.display='none';}
+window.kezistatCloseShotLab=()=>{if(!owner)return;request++;owner=null;clearVideo();frame().src='about:blank';status('');};
 window.kezistatShotLabAuthChanged=()=>{if(owner&&!same()){window.kezistatCloseShotLab();if(active())showScreen('view-home');}};
 window.kezistatOpenShotLab=()=>{
  const c=context();if(!c){alert('A 3D Shot Labhoz jelentkezz be a KéziStatba.');return;}
  if(owner)window.kezistatCloseShotLab();
- owner=c;showScreen('view-shot-lab');status('3D Shot Lab betöltése…');frame().src='./shot-lab.html?v=1';
+ owner=c;showScreen('view-shot-lab');status('3D Shot Lab betöltése…');frame().src='./shot-lab.html?v=2';
 };
 function pick(obj,keys){const out={};for(const k of keys)if(obj&&obj[k]!==undefined)out[k]=obj[k];return out;}
 function shotsOnly(data){
@@ -8746,6 +8747,14 @@ function shotsOnly(data){
 window.addEventListener('message',async e=>{
  if(e.source!==frame().contentWindow||e.origin!=='null'||!active()||!same())return;
  if(e.data?.type==='kezistat-shotlab-close'){showScreen('view-home');return;}
+ if(e.data?.type==='kezistat-shotlab-export-clear'){clearVideo();return;}
+ if(e.data?.type==='kezistat-shotlab-export-ready'){
+  const blob=e.data.blob;
+  if(!(blob instanceof Blob)||blob.size<1||blob.size>150*1024*1024||!['video/mp4','video/webm'].includes(blob.type))return;
+  const ext=blob.type==='video/mp4'?'mp4':'webm';
+  const base=String(e.data.filename||'kezistat-shot-lab').replace(/\.[^.]*$/,'').replace(/[^\p{L}\p{N}-]+/gu,'-').slice(0,100)||'kezistat-shot-lab';
+  clearVideo();videoUrl=URL.createObjectURL(blob);const link=$('shot-lab-video-download');link.href=videoUrl;link.download=base+'.'+ext;link.textContent='↓ Videó letöltése · '+ext.toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MB';link.style.display='inline-flex';status('Elkészült a videó, letölthető.');return;
+ }
  if(e.data?.type!=='kezistat-shotlab-request')return;
  const token=++request;status('Felhőben archivált mérkőzések betöltése…');
  try{
