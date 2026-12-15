@@ -8732,16 +8732,16 @@ window.kezistatShotLabAuthChanged=()=>{if(owner&&!same()){window.kezistatCloseSh
 window.kezistatOpenShotLab=()=>{
  const c=context();if(!c){alert('A 3D Shot Labhoz jelentkezz be a KéziStatba.');return;}
  if(owner)window.kezistatCloseShotLab();
- owner=c;showScreen('view-shot-lab');status('3D Shot Lab betöltése…');frame().src='./shot-lab.html?v=2';
+ owner=c;showScreen('view-shot-lab');status('3D Shot Lab betöltése…');frame().src='./shot-lab.html?v=3';
 };
 function pick(obj,keys){const out={};for(const k of keys)if(obj&&obj[k]!==undefined)out[k]=obj[k];return out;}
 function shotsOnly(data){
  const matches=Array.isArray(data?.matches)?data.matches:[];
  return {matches:matches.filter(m=>m&&typeof m==='object').map(m=>({
   ...pick(m,['id','date','matchName','homeName','awayName','homeAgeGroup','awayAgeGroup']),
-  homeRoster:(Array.isArray(m.homeRoster)?m.homeRoster:[]).filter(Boolean).map(p=>pick(p,['num','name'])),
-  awayRoster:(Array.isArray(m.awayRoster)?m.awayRoster:[]).filter(Boolean).map(p=>pick(p,['num','name'])),
-  events:(Array.isArray(m.events)?m.events:[]).filter(e=>e&&e.group==='shot').map(e=>pick(e,['id','group','team','playerNum','playerName','playerPosition','result','detailsFrom','detailsTo','shotZone','shotWing','shotFinish','shotType','period','seconds']))
+  homeRoster:(Array.isArray(m.homeRoster)?m.homeRoster:[]).filter(Boolean).map(p=>pick(p,['num','name','isGk'])),
+  awayRoster:(Array.isArray(m.awayRoster)?m.awayRoster:[]).filter(Boolean).map(p=>pick(p,['num','name','isGk'])),
+  events:(Array.isArray(m.events)?m.events:[]).filter(e=>e&&e.group==='shot').map(e=>pick(e,['id','group','team','playerNum','playerName','playerPosition','result','detailsFrom','detailsTo','shotZone','shotWing','shotFinish','shotType','defendingGk','attackType','period','seconds']))
  }))};
 }
 window.addEventListener('message',async e=>{
