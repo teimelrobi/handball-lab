@@ -92,7 +92,7 @@ function message(s){$('pb-status').textContent=s;}
 function el(tag,txt){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n;}
 function button(txt,fn){const b=el('button',txt);b.type='button';b.className='pb-button';b.onclick=fn;return b;}
 function fillSelect(id,items){const s=$(id);s.replaceChildren(...items.map(x=>{const o=el('option',x||'Nincs megadva');o.value=x;return o;}));}
-function navigate(id){closeVideoExport();stop();showScreen(id);}
+function navigate(id){closeComparison();window.kezistatPlayerView?.close();closeVideoExport();stop();showScreen(id);}
 function leave(){stop();if(dirty&&!confirm('A nem mentett módosítások elvesznek. Kilépsz?'))return;dirty=false;navigate('view-playbook');}
 async function list(){if(busy)return;try{ensureScope();lock(true);if(scope)await loadCloud();navigate('view-playbook-list');renderList();cloudStatus(scope?'Felhő · szinkronizálva':'Helyi mód · nincs bejelentkezés');}catch(e){cloudStatus('Betöltési hiba: '+errorMessage(e));}finally{lock(false);}}
 function safeLink(url){try{const u=new URL(url);return u.protocol==='https:'?u.href:'';}catch(e){return '';}}
@@ -476,6 +476,82 @@ function applyCombo(){
  dirty=true;render();message('Mozgáselem beillesztve. A Következő lépés gombbal mozgasd végig a játékosokat. Ellenőrizd a pozíciókat.');
 }
 
+
+let comparison=null,comparisonURL='',comparisonRAF=0;
+function compareStatus(s){$('pb-compare-status').textContent=s;}
+function stopComparison(){if(comparisonRAF)cancelAnimationFrame(comparisonRAF);comparisonRAF=0;$('pb-compare-video').pause();}
+function closeComparison(){
+ const d=$('pb-compare-dialog');if(!d||!d.open&&!comparison)return;
+ stopComparison();const v=$('pb-compare-video');v.removeAttribute('src');v.load();
+ if(comparisonURL)URL.revokeObjectURL(comparisonURL);comparisonURL='';comparison=null;
+ $('pb-compare-file').value='';$('pb-compare-url').value='';$('pb-compare-canvas').getContext('2d').clearRect(0,0,$('pb-compare-canvas').width,$('pb-compare-canvas').height);if(d.open)d.close();
+}
+function snapshotForReview(){
+ ensureScope();collect();const frames=clone(activeFrames()),duration=frames.slice(0,-1).reduce((s,f)=>s+Math.max(.5,f.duration||2),0);
+ return {frames,duration,title:draft.name||'Új mozgás',variantName:variant().name||'Alapváltozat'};
+}
+function reviewFrame(s,t){
+ let remain=clamp(t,0,s.duration),i=0;
+ while(i<s.frames.length-1&&remain>=Math.max(.5,s.frames[i].duration||2)){remain-=Math.max(.5,s.frames[i].duration||2);i++;}
+ const a=s.frames[i],b=s.frames[i+1];return {frame:b?animationFrame(a,b,clamp(remain/Math.max(.5,a.duration||2),0,1)):a,index:i,note:a.note||''};
+}
+function drawComparison(t){
+ if(!comparison)return;const s=comparison,f=reviewFrame(s,t);renderExport(f.frame,s.title,s.variantName,clamp(t,0,s.duration),s.duration,$('pb-compare-canvas'));
+ $('pb-compare-note').textContent=(f.index+1)+' / '+s.frames.length+' lépés'+(f.note?' · '+f.note:'');
+ $('pb-compare-time').value=String(Math.round(1000*clamp(t/s.duration,0,1)));
+ $('pb-compare-clock').textContent=clamp(t,0,s.duration).toFixed(2)+' / '+s.duration.toFixed(2)+' mp';
+}
+function comparisonBounds(){
+ const v=$('pb-compare-video'),start=Number($('pb-compare-start').value),end=Number($('pb-compare-end').value);
+ if(!Number.isFinite(v.duration)||v.duration<=0||!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end>v.duration+.02)throw Error('Érvényes kezdő- és végidőt adj meg a betöltött videón belül.');
+ return {start,end:Math.min(end,v.duration)};
+}
+function compareSeek(p){
+ if(!comparison)return;stopComparison();try{const {start,end}=comparisonBounds();$('pb-compare-video').currentTime=start+(end-start)*p;drawComparison(p*comparison.duration);}catch(e){compareStatus(errorMessage(e));}
+}
+function syncComparison(){
+ if(!comparison)return;const v=$('pb-compare-video');
+ try{const {start,end}=comparisonBounds(),p=clamp((v.currentTime-start)/(end-start),0,1);drawComparison(p*comparison.duration);if(!v.paused&&v.currentTime>=end){v.pause();v.currentTime=end;drawComparison(comparison.duration);}}
+ catch(e){}
+}
+function compareTick(){comparisonRAF=0;if(!comparison)return;syncComparison();if(!$('pb-compare-video').paused)comparisonRAF=requestAnimationFrame(compareTick);}
+function loadComparisonSource(src,isLocal=false){
+ if(!comparison)return;stopComparison();const v=$('pb-compare-video');
+ v.removeAttribute('src');v.load();if(comparisonURL)URL.revokeObjectURL(comparisonURL);comparisonURL=isLocal?src:'';
+ $('pb-compare-play').disabled=true;$('pb-compare-time').disabled=true;v.src=src;v.load();compareStatus('Videó betöltése…');drawComparison(0);
+}
+function openComparison(){
+ if(!draft||busy)return;stop();
+ try{closeComparison();const s=snapshotForReview();if(s.duration<=0){message('Párhuzamos lejátszáshoz legalább két lépés szükséges.');return;}
+ comparison=s;$('pb-compare-title').textContent=s.title+' · '+s.variantName;$('pb-compare-start').value='0';$('pb-compare-end').value=String(s.duration);$('pb-compare-speed').value='1';$('pb-compare-video').playbackRate=1;
+ $('pb-compare-play').disabled=true;$('pb-compare-time').disabled=true;$('pb-compare-url').value=variant().video||draft.video||'';$('pb-compare-dialog').showModal();drawComparison(0);
+ compareStatus('Válassz helyi videót, vagy tölts be közvetlen HTTPS-videólinket. A fájl nem kerül feltöltésre.');
+ }catch(e){message('Videó és animáció: '+errorMessage(e));}
+}
+function openPlayerView(){
+ if(!draft||busy)return;stop();try{const s=snapshotForReview();window.kezistatPlayerView.open({...s,title:s.title+' · '+s.variantName,interpolate:animatedPosition,pathPoints});}catch(e){message('3D nézet: '+errorMessage(e));}
+}
+$('pb-compare-open').onclick=openComparison;
+$('pb-pov-open').onclick=openPlayerView;
+$('pb-compare-close').onclick=closeComparison;
+$('pb-compare-dialog').addEventListener('cancel',e=>{e.preventDefault();closeComparison();});
+$('pb-compare-file').onchange=()=>{const f=$('pb-compare-file').files?.[0];if(f&&comparison)loadComparisonSource(URL.createObjectURL(f),true);};
+$('pb-compare-load').onclick=()=>{const u=safeLink($('pb-compare-url').value.trim());if(!u){compareStatus('Közvetlen HTTPS-videólink szükséges.');return;}loadComparisonSource(u);};
+const comparisonVideo=$('pb-compare-video');
+comparisonVideo.addEventListener('loadedmetadata',()=>{if(!comparison)return;if(!Number.isFinite(comparisonVideo.duration)||comparisonVideo.duration<=0){compareStatus('Csak véges hosszúságú videófájl használható.');return;}
+ $('pb-compare-start').value='0';$('pb-compare-end').value=String(Math.min(comparisonVideo.duration,comparison.duration));$('pb-compare-play').disabled=false;$('pb-compare-time').disabled=false;compareSeek(0);compareStatus('Állítsd be a jelenet kezdetét és végét. A videó és az animáció ezen a szakaszon együtt halad.');});
+comparisonVideo.addEventListener('error',()=>{if(!comparison||!comparisonVideo.getAttribute('src'))return;stopComparison();$('pb-compare-play').disabled=true;$('pb-compare-time').disabled=true;compareStatus('A videó nem lejátszható. YouTube/Drive megosztási oldal helyett helyi fájl vagy közvetlen videólink kell.');});
+for(const event of ['seeked','timeupdate','pause'])comparisonVideo.addEventListener(event,syncComparison);
+comparisonVideo.addEventListener('play',()=>{if(comparison&&!comparisonRAF)comparisonRAF=requestAnimationFrame(compareTick);});
+$('pb-compare-play').onclick=async()=>{if(!comparison)return;try{const {start,end}=comparisonBounds();if(!comparisonVideo.paused){stopComparison();return;}if(comparisonVideo.currentTime<start||comparisonVideo.currentTime>=end-.03)comparisonVideo.currentTime=start;await comparisonVideo.play();}catch(e){compareStatus(errorMessage(e));}};
+$('pb-compare-time').oninput=()=>compareSeek(Number($('pb-compare-time').value)/1000);
+$('pb-compare-reset').onclick=()=>compareSeek(0);
+$('pb-compare-speed').onchange=()=>{comparisonVideo.playbackRate=Number($('pb-compare-speed').value)||1;};
+for(const id of ['pb-compare-start','pb-compare-end'])$(id).onchange=()=>compareSeek(0);
+$('pb-compare-in').onclick=()=>{$('pb-compare-start').value=comparisonVideo.currentTime.toFixed(2);stopComparison();try{comparisonBounds();syncComparison();}catch(e){compareStatus(errorMessage(e));}};
+$('pb-compare-out').onclick=()=>{$('pb-compare-end').value=String(Math.min(comparisonVideo.duration,comparisonVideo.currentTime));stopComparison();try{comparisonBounds();syncComparison();}catch(e){compareStatus(errorMessage(e));}};
+window.addEventListener('pagehide',closeComparison);
+
 let exportSnapshot=null,exportSession=null,exportURL='';
 function exportStatus(s){$('pb-export-progress').textContent=s;}
 function clearExportURL(){if(exportURL)URL.revokeObjectURL(exportURL);exportURL='';const v=$('pb-export-preview');v.pause();v.removeAttribute('src');v.load();v.hidden=true;const a=$('pb-export-download');a.removeAttribute('href');a.hidden=true;}
@@ -485,8 +561,8 @@ function closeVideoExport(){
  const dlg=$('pb-export-dialog');if(!dlg||!dlg.open&&!exportSnapshot)return;
  cancelVideoExport();clearExportURL();exportSnapshot=null;if(dlg.open)dlg.close();
 }
-function renderExport(f,title,variantName,elapsed,total){
- const cv=$('pb-export-canvas'),c=cv.getContext('2d');const W=cv.width,H=cv.height;c.textAlign='left';c.textBaseline='alphabetic';
+function renderExport(f,title,variantName,elapsed,total,cv=$('pb-export-canvas')){
+ const c=cv.getContext('2d');const W=cv.width,H=cv.height;c.textAlign='left';c.textBaseline='alphabetic';
  c.fillStyle='#101b24';c.fillRect(0,0,W,H);c.fillStyle='#5be5a8';c.font='700 28px system-ui';c.fillText('KÉZISTAT  /  PLAYBOOK',52,48);
  c.font='800 44px system-ui';c.fillStyle='#f5f7f8';c.fillText(title||'Mozgás',52,105,1430);c.font='500 24px system-ui';c.fillStyle='#a5bdbd';c.fillText(variantName||'Alapváltozat',52,142,1430);
  c.save();const scale=Math.min((W-170)/600,(H-245)/360);c.translate((W-600*scale)/2,166);c.scale(scale,scale);
@@ -564,5 +640,5 @@ $('pb-defense-apply').onclick=applyDefense;$('pb-time-player').onchange=()=>rend
 $('pb-import-seed').onclick=async()=>{if(busy)return;try{lock(true);const count=await addToLibrary(seed);renderList();alert(count?'Csurgó bal importálva.':'A Csurgó bal már megtalálható.');}catch(e){alert(errorMessage(e));}finally{lock(false);}};
 $('pb-refresh-cloud').onclick=list;
 window.kezistatOpenPlaybook=async()=>{if(busy)return;try{lock(true);if(typeof initCloud==='function')await initCloud();scope=context();cloudRows=[];cloudLoaded=false;dirty=false;draft=null;storageError=false;navigate('view-playbook');cloudStatus(scope?'Felhő betöltése…':'Helyi mód · felhőmentéshez jelentkezz be a KéziStatba.');if(scope){await loadCloud();cloudStatus('Felhő · szinkronizálva');}}catch(e){cloudStatus('Felhőbetöltési hiba: '+errorMessage(e)+' · Nyisd meg újra a Playbookot.');}finally{lock(false);}};
-window.kezistatPlaybookAuthChanged=()=>{if(sameScope())return;closeVideoExport();templateEntries=[];const open=['view-playbook','view-playbook-list','view-playbook-edit'].some(id=>$(id)?.classList.contains('active'));stop();cloudRows=[];cloudLoaded=false;draft=null;dirty=false;for(const k of ['name','category','defense','folder','description','video','tacticalVideo','step-note','duration',...variantFields.map(k=>'v-'+k)])$('pb-'+k).value='';$('pb-list').replaceChildren();$('pb-drawing').replaceChildren();$('pb-variant-list').replaceChildren();$('pb-variant-count').textContent='';$('pb-frames').replaceChildren();if(open)showScreen('view-home');};
+window.kezistatPlaybookAuthChanged=()=>{if(sameScope())return;closeComparison();window.kezistatPlayerView?.close();closeVideoExport();templateEntries=[];const open=['view-playbook','view-playbook-list','view-playbook-edit'].some(id=>$(id)?.classList.contains('active'));stop();cloudRows=[];cloudLoaded=false;draft=null;dirty=false;for(const k of ['name','category','defense','folder','description','video','tacticalVideo','step-note','duration',...variantFields.map(k=>'v-'+k)])$('pb-'+k).value='';$('pb-list').replaceChildren();$('pb-drawing').replaceChildren();$('pb-variant-list').replaceChildren();$('pb-variant-count').textContent='';$('pb-frames').replaceChildren();if(open)showScreen('view-home');};
 })();
