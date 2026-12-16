@@ -169,6 +169,57 @@ for(const k of ['name','category','defense','folder','description','video','tact
 frame().note=$('pb-step-note').value;frame().duration=Math.max(.5,Math.min(15,Number($('pb-duration').value)||2));
 for(const k of variantFields)variant()[k]=$('pb-v-'+k).value.trim();
 }
+// Reflect the whole authored graph about the centre of the 600-unit board.
+// Swap positional identities too, so the mirrored left wing is still labelled BSZ.
+const mirrorPlayers={a1:'a5',a5:'a1',a2:'a4',a4:'a2',d1:'d6',d6:'d1',d2:'d5',d5:'d2',d3:'d4',d4:'d3'};
+const mirrorLabels={BSZ:'JSZ',JSZ:'BSZ','BÁ':'JÁ','JÁ':'BÁ'};
+const mirrorId=id=>Object.prototype.hasOwnProperty.call(mirrorPlayers,id)?mirrorPlayers[id]:id;
+function mirrorWords(value,title=false){
+ if(typeof value!=='string')return value;
+ // Only explicit directional terms; free-form coaching text still requires review.
+ const terms={'balra':'jobbra','jobbra':'balra','balról':'jobbról','jobbról':'balról','baloldal':'jobboldal','jobboldal':'baloldal','baloldali':'jobboldali','jobboldali':'baloldali','bal oldal':'jobb oldal','jobb oldal':'bal oldal','bal oldali':'jobb oldali','jobb oldali':'bal oldali','balátlövő':'jobbátlövő','jobbátlövő':'balátlövő','bal átlövő':'jobb átlövő','jobb átlövő':'bal átlövő','balszélső':'jobbszélső','jobbszélső':'balszélső','bal szélső':'jobb szélső','jobb szélső':'bal szélső','bal szél':'jobb szél','jobb szél':'bal szél','balszél':'jobbszél','jobbszél':'balszél','bal kéz':'jobb kéz','jobb kéz':'bal kéz','balkezes':'jobbkezes','jobbkezes':'balkezes','bal kézzel':'jobb kézzel','jobb kézzel':'bal kézzel','bsz':'jsz','jsz':'bsz','bá':'já','já':'bá'};
+ // Handedness is a real player attribute, not a directional movement: leave it unchanged.
+ for(const k of ['bal kéz','jobb kéz','balkezes','jobbkezes','bal kézzel','jobb kézzel'])delete terms[k];
+ if(title){terms.bal='jobb';terms.jobb='bal';}
+ const keys=Object.keys(terms).sort((a,b)=>b.length-a.length);
+ const re=new RegExp('(^|[^\\p{L}\\p{N}])('+keys.join('|')+')(?=$|[^\\p{L}\\p{N}])','giu');
+ return value.replace(re,(_,prefix,word)=>{const v=terms[word.toLocaleLowerCase('hu')];return prefix+(word===word.toLocaleUpperCase('hu')?v.toLocaleUpperCase('hu'):word[0]===word[0].toLocaleUpperCase('hu')?v[0].toLocaleUpperCase('hu')+v.slice(1):v);});
+}
+function mirroredCopy(source){
+ const p=clone(source);p.id=uid();delete p.updatedAt;
+ const originalName=p.name||'Új mozgás',swapped=mirrorWords(originalName,true);
+ p.name=(swapped===originalName?originalName+' – tükrözött':swapped).slice(0,150);
+ p.description=mirrorWords(p.description||'');p.video='';p.tacticalVideo='';
+ const variants=p.variants||[],allFrames=[...(p.frames||[]),...variants.flatMap(v=>v.frames||[])];
+ const steps=new Map(allFrames.map(f=>[f.stepId,uid()])),ids=new Map(variants.map(v=>[v.id,uid()]));
+ for(const f of allFrames){
+  f.stepId=steps.get(f.stepId);f.note=mirrorWords(f.note||'');
+  for(const player of f.players){player.x=600-player.x;player.id=mirrorId(player.id);if(Object.prototype.hasOwnProperty.call(mirrorLabels,player.label))player.label=mirrorLabels[player.label];}
+  for(const a of f.arrows){const pts=pointsOf(a).map(v=>({...v,x:600-v.x}));setPoints(a,pts);a.playerId=mirrorId(a.playerId);}
+  for(const mark of f.feints||[]){mark.playerId=mirrorId(mark.playerId);mark.direction=mark.direction==='left'?'right':'left';}
+  for(const mark of f.screens||[]){mark.playerId=mirrorId(mark.playerId);mark.angle=-mark.angle;}
+ }
+ for(const v of [p.baseVariant,...variants].filter(Boolean)){
+  for(const k of variantFields){if(k==='video'){v[k]='';continue;}if(typeof v[k]==='string')v[k]=mirrorWords(v[k],k==='name');}
+ }
+ for(const v of variants){v.id=ids.get(v.id);v.parentId=v.parentId==='base'?'base':ids.get(v.parentId);v.forkId=steps.get(v.forkId);}
+ if(!validPlay(p))throw Error('A tükrözött mozgás adatszerkezete hibás; nem mentjük el.');
+ return p;
+}
+function mirrorDraft(){
+ if(!draft||busy)return;
+ stop();collect();
+ if(!draft.name){message('Előbb nevezd el és mentsd el az eredeti mozgást.');return;}
+ try{
+  ensureScope();
+  if(dirty||!read().some(p=>p.id===draft.id)){message('Előbb mentsd el az eredeti mozgást, hogy biztosan megmaradjon.');return;}
+  if(!confirm('Elkészíted a teljes mozgás tükörképét külön új figuraként? Az eredeti megmarad. A videólinkeket nem másoljuk át, a szakmai szövegeket ellenőrizd.'))return;
+  const copy=mirroredCopy(draft),oldName=draft.name;
+  open(copy);draftRevision=null;dirty=true;
+  message('Tükrözött piszkozat elkészült: '+oldName+' → '+copy.name+'. Ellenőrizd a szakmai szövegeket, nevezd át, majd Mentés.');
+  $('pb-name').focus();$('pb-name').select();
+ }catch(e){message('Tükrözési hiba: '+errorMessage(e));}
+}
 async function save(){
 if(busy)return;stop();collect();if(!draft.name){message('Adj nevet a mozgásnak!');$('pb-name').focus();return;}
 if([draft.video,draft.tacticalVideo,draft.baseVariant.video,...draft.variants.map(v=>v.video)].some(x=>x&&!safeLink(x))){message('A videólink HTTPS-cím legyen.');return;}
@@ -332,6 +383,7 @@ $('pb-board').addEventListener('pointerdown',down);$('pb-board').addEventListene
 $('pb-clear-arrows').onclick=()=>{stop();collect();frame().arrows=[];arrowStart=null;selectedArrow=-1;dirty=true;render();};
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 $('pb-export-draft').onclick=exportDraft;
+$('pb-mirror').onclick=mirrorDraft;
 $('pb-import-seed').onclick=async()=>{if(busy)return;try{lock(true);const count=await addToLibrary(seed);renderList();alert(count?'Csurgó bal importálva.':'A Csurgó bal már megtalálható.');}catch(e){alert(errorMessage(e));}finally{lock(false);}};
 $('pb-refresh-cloud').onclick=list;
 window.kezistatOpenPlaybook=async()=>{if(busy)return;try{lock(true);if(typeof initCloud==='function')await initCloud();scope=context();cloudRows=[];cloudLoaded=false;dirty=false;draft=null;storageError=false;navigate('view-playbook');cloudStatus(scope?'Felhő betöltése…':'Helyi mód · felhőmentéshez jelentkezz be a KéziStatba.');if(scope){await loadCloud();cloudStatus('Felhő · szinkronizálva');}}catch(e){cloudStatus('Felhőbetöltési hiba: '+errorMessage(e)+' · Nyisd meg újra a Playbookot.');}finally{lock(false);}};
