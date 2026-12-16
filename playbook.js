@@ -437,14 +437,15 @@ function refreshTemplates(){
  templateEntries=[];try{for(const p of read())for(const f of [...(p.frames||[]),...(p.variants||[]).flatMap(v=>v.frames||[])])if(f.templateName)templateEntries.push({name:p.name+' · '+f.templateName,frame:f});}catch(e){}
  selectedOptions('pb-combo',[...builtinCombos,...templateEntries.map((t,i)=>['saved:'+i,t.name])]);
 }
+function setComboDefaults(){const key=$('pb-combo').value;const pair={cross:['a3','a2'],cross2:['a2','a4'],wing:['a1','a2'],pivot:['a6','a3'],double:['a2','a4'],swap:['a2','a4'],second:['a1','a6']}[key];if(pair){$('pb-combo-player').value=pair[0];$('pb-combo-other').value=pair[1];}}
 function renderCoaching(f){
  const people=f.players.map(p=>[p.id,p.label||'Labda']),nonball=people.filter(p=>p[0]!=='ball');
- selectedOptions('pb-time-player',people);selectedOptions('pb-mark-player',nonball);selectedOptions('pb-mark-other',nonball);selectedOptions('pb-combo-player',nonball);selectedOptions('pb-combo-other',nonball);
- $('pb-template-name').value=f.templateName||'';renderTiming(f);refreshTemplates();
+ selectedOptions('pb-time-player',people);selectedOptions('pb-mark-player',nonball);selectedOptions('pb-mark-other',nonball);const attackers=f.players.filter(p=>p.side==='a').map(p=>[p.id,p.label]);selectedOptions('pb-combo-player',attackers);selectedOptions('pb-combo-other',attackers);
+ $('pb-template-name').value=f.templateName||'';renderTiming(f);refreshTemplates();if($('pb-combo-player').value===$('pb-combo-other').value)setComboDefaults();
  $('pb-mark-summary').textContent=(f.coachingMarks||[]).map(m=>markTypes[m.kind]+' · '+(f.players.find(p=>p.id===m.playerId)?.label||m.playerId)).join(' / ')||'Nincs külön jelölés.';
 }
 function saveTemplateName(){
- if(!draft||busy)return;stop();collect();const f=frame(),name=$('pb-template-name').value.trim().slice(0,100);
+ if(!draft||busy)return;stop();collect();const f=frame(),name=$('pb-template-name').value.trim().slice(0,100);if(isShared()){message('A közös lépést a szülőváltozatban jelöld meg.');return;}
  if(name&&cleanStep(f)){message('Előbb rajzolj vagy jelölj meg egy mozgáselemet.');return;}
  if(name)f.templateName=name;else delete f.templateName;
  dirty=true;message(name?'Mozgáselem megjelölve. Mentés után a többi figurában is választható.':'Mozgáselem neve törölve; a figura nem változik.');
@@ -457,7 +458,7 @@ function applyCombo(){
   const src=templateEntries[Number(key.slice(6))]?.frame;if(!src)return;
   for(const a of src.arrows||[]){const op=src.players.find(p=>p.id===a.playerId),np=find(a.playerId);if(a.playerId&&(!op||!np)){message('A mozgáselemhez szükséges poszt hiányzik.');return;}
    const b=clone(a),dx=op?np.x-op.x:0,dy=op?np.y-op.y:0;
-   setPoints(b,pointsOf(a).map(v=>({x:clamp(v.x+dx,14,586),y:clamp(v.y+dy,a.kind==='shot'?3:14,346)})));work.arrows.push(b);}
+   const points=pointsOf(a);setPoints(b,points.map((v,i)=>{const weight=a.kind==='shot'?1-i/(points.length-1):1;return {x:clamp(v.x+dx*weight,14,586),y:clamp(v.y+dy*weight,a.kind==='shot'?3:14,346)};}));work.arrows.push(b);}
   for(const k of ['feints','screens','timings','coachingMarks'])work[k]=clone(src[k]||[]);
  }else{
   const p=find($('pb-combo-player').value),q=find($('pb-combo-other').value);
@@ -485,7 +486,7 @@ function closeVideoExport(){
  cancelVideoExport();clearExportURL();exportSnapshot=null;if(dlg.open)dlg.close();
 }
 function renderExport(f,title,variantName,elapsed,total){
- const cv=$('pb-export-canvas'),c=cv.getContext('2d');const W=cv.width,H=cv.height;
+ const cv=$('pb-export-canvas'),c=cv.getContext('2d');const W=cv.width,H=cv.height;c.textAlign='left';c.textBaseline='alphabetic';
  c.fillStyle='#101b24';c.fillRect(0,0,W,H);c.fillStyle='#5be5a8';c.font='700 28px system-ui';c.fillText('KÉZISTAT  /  PLAYBOOK',52,48);
  c.font='800 44px system-ui';c.fillStyle='#f5f7f8';c.fillText(title||'Mozgás',52,105,1430);c.font='500 24px system-ui';c.fillStyle='#a5bdbd';c.fillText(variantName||'Alapváltozat',52,142,1430);
  c.save();const scale=Math.min((W-170)/600,(H-245)/360);c.translate((W-600*scale)/2,166);c.scale(scale,scale);
@@ -559,7 +560,7 @@ $('pb-clear-arrows').onclick=()=>{stop();collect();frame().arrows=[];arrowStart=
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 $('pb-export-draft').onclick=exportDraft;
 $('pb-mirror').onclick=mirrorDraft;
-$('pb-defense-apply').onclick=applyDefense;$('pb-time-player').onchange=()=>renderTiming(frame());$('pb-time-apply').onclick=()=>setTiming();$('pb-time-reset').onclick=()=>setTiming(true);$('pb-mark-apply').onclick=()=>markAction();$('pb-mark-delete').onclick=()=>markAction(true);$('pb-template-save').onclick=saveTemplateName;$('pb-combo-apply').onclick=applyCombo;
+$('pb-defense-apply').onclick=applyDefense;$('pb-time-player').onchange=()=>renderTiming(frame());$('pb-time-apply').onclick=()=>setTiming();$('pb-time-reset').onclick=()=>setTiming(true);$('pb-mark-apply').onclick=()=>markAction();$('pb-mark-delete').onclick=()=>markAction(true);$('pb-template-save').onclick=saveTemplateName;$('pb-combo-apply').onclick=applyCombo;$('pb-combo').onchange=setComboDefaults;$('pb-duration').addEventListener('change',()=>{if(draft)renderTiming(frame());});
 $('pb-import-seed').onclick=async()=>{if(busy)return;try{lock(true);const count=await addToLibrary(seed);renderList();alert(count?'Csurgó bal importálva.':'A Csurgó bal már megtalálható.');}catch(e){alert(errorMessage(e));}finally{lock(false);}};
 $('pb-refresh-cloud').onclick=list;
 window.kezistatOpenPlaybook=async()=>{if(busy)return;try{lock(true);if(typeof initCloud==='function')await initCloud();scope=context();cloudRows=[];cloudLoaded=false;dirty=false;draft=null;storageError=false;navigate('view-playbook');cloudStatus(scope?'Felhő betöltése…':'Helyi mód · felhőmentéshez jelentkezz be a KéziStatba.');if(scope){await loadCloud();cloudStatus('Felhő · szinkronizálva');}}catch(e){cloudStatus('Felhőbetöltési hiba: '+errorMessage(e)+' · Nyisd meg újra a Playbookot.');}finally{lock(false);}};
