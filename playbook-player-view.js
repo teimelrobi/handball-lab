@@ -23,7 +23,7 @@ function at(t){
  return {players,moving,arrows:a.arrows||[],feints:a.feints||[],screens:a.screens||[],marks:a.coachingMarks||[],note:a.note||'',index:i,u};
 }
 function stop(){playing=false;if(raf)cancelAnimationFrame(raf);raf=0;last=0;$('pb3-play').textContent='▶ Lejátszás';}
-function close(){stop();data=null;drag=null;const d=$('pb3-dialog');if(d.open)d.close();$('pb3-canvas').getContext('2d').clearRect(0,0,$('pb3-canvas').width,$('pb3-canvas').height);}
+function close(){stop();data=null;drag=null;const d=$('pb3-dialog');if(d.open)d.close();for(const id of ['pb3-title','pb3-note','pb3-info','pb3-player'])$(id).replaceChildren();$('pb3-canvas').getContext('2d').clearRect(0,0,$('pb3-canvas').width,$('pb3-canvas').height);}
 function resetCamera(){yaw=0;pitch=0;zoom=1;draw();}
 function draw(){
  if(!data)return;
@@ -99,7 +99,7 @@ function draw(){
 }
 function tick(t){if(!playing||!data)return;if(!last)last=t;position=Math.min(total,position+(t-last)/1000*(Number($('pb3-speed').value)||1));last=t;draw();if(position>=total){stop();return;}raf=requestAnimationFrame(tick);}
 function open(snapshot){
- close();data=snapshot;position=0;total=data.frames.slice(0,-1).reduce((s,f)=>s+duration(f),0);mode='player';selected='a3';yaw=0;pitch=0;zoom=1;
+ close();data=snapshot;position=0;total=data.frames.slice(0,-1).reduce((s,f)=>s+duration(f),0);mode='player';selected=snapshot.position||'a3';yaw=0;pitch=0;zoom=1;
  const select=$('pb3-player');select.replaceChildren();for(const p of data.frames[0].players.filter(p=>p.side!=='b')){const opt=document.createElement('option');opt.value=p.id;opt.textContent=(p.side==='d'?'Védő ':p.side==='g'?'Kapus ':'')+(p.label||p.id);select.append(opt);}
  if(!data.frames[0].players.some(p=>p.id===selected))selected=data.frames[0].players.find(p=>p.side!=='b')?.id||'';
  select.value=selected;$('pb3-mode').value=mode;$('pb3-title').textContent=data.title;$('pb3-play').disabled=total<=0;$('pb3-time').disabled=total<=0;$('pb3-dialog').showModal();draw();

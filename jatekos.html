@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a141c">
+<title>KéziStat · Játékos Playbook</title>
+<link rel="stylesheet" href="./playbook-classroom.css?v=1">
+<script>
+const playerConfig = {
+            url: 'https://qxjyfsqgepceppamgjzz.supabase.co',
+            key: 'sb_publishable_dmOgz3B1OtdlnRmkJ8ieQg_JD-ZBMox'
+        };
+const incomingCode = new URLSearchParams(location.hash.slice(1)).get('meghivo');
+if(incomingCode)history.replaceState(null,'',location.pathname);
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="student-app">
+<main>
+<header class="class-top"><div><p class="class-tag">KÉZISTAT / PLAYBOOK</p><h1>Játékosként</h1></div>
+<button type="button" class="pb-button" id="student-logout" hidden>Kilépés</button></header>
+<p id="student-msg" class="class-msg" role="status">Kapcsolódás…</p>
+<form id="student-auth" class="pb-item login-card" hidden>
+<h2>Saját Playbook</h2>
+<p class="pb-muted" id="student-intro">Lépj be a saját KéziStat-fiókoddal. Ha még nincs fiókod, itt regisztrálhatsz.</p>
+<label class="pb-field">E-mail-cím<input type="email" autocomplete="email" required id="student-email"></label>
+<label class="pb-field">Jelszó<input type="password" autocomplete="current-password" minlength="6" required id="student-password"></label>
+<div class="class-toolbar"><button type="submit" class="pb-button pb-primary">Belépés</button>
+<button type="submit" class="pb-button" id="student-register">Regisztráció</button></div>
+</form>
+<section id="student-content" hidden>
+<p id="student-account" class="pb-muted"></p>
+<details id="student-join" class="pb-item"><summary>Csatlakozás csapathoz</summary>
+<p class="pb-muted">A meghívó egyszer használható. Ellenőrizd, hogy a saját fiókodban vagy-e.</p>
+<form class="class-toolbar" id="student-invite">
+<label class="pb-field">Meghívólink vagy kód<input required autocomplete="off" id="student-code" maxlength="400"></label>
+<button type="submit" class="pb-button pb-primary">Csatlakozás</button>
+</form></details>
+<p class="pb-muted">Edződ látja, melyik változatot mikor nyitottad meg, a próbálkozásaid számát és a pontszámaidat.</p>
+<div class="class-toolbar"><label class="pb-field">Csapat és saját poszt<select id="student-team"></select></label>
+<button id="student-refresh" class="pb-button">Frissítés</button></div>
+<div class="lesson-list" id="student-lessons"></div>
+</section>
+</main>
+<dialog id="pb3-dialog" class="pb-review-dialog" aria-labelledby="pb3-title"><div class="pb-review-shell">
+<div class="pb-review-heading"><div><p class="pb-muted">PLAYBOOK · 3D JÁTÉKOSNÉZET</p><h2 id="pb3-title"></h2></div><button id="pb3-close" class="pb-button">Bezárás ✕</button></div>
+<div class="pb-review-toolbar"><label class="pb-field">Kamera<select id="pb3-mode"><option value="player">Játékos szemszöge</option><option value="shoulder">Játékos mögött</option><option value="overview">3D edzői nézet</option></select></label><label class="pb-field">Játékos<select id="pb3-player"></select></label><label class="pb-field">Szemmagasság<select id="pb3-eye"><option value="1.55">155 cm</option><option value="1.68" selected>168 cm</option><option value="1.8">180 cm</option><option value="1.95">195 cm</option></select></label><label class="pb-field">Sebesség<select id="pb3-speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option></select></label><button id="pb3-camera-reset" class="pb-button">Kamera alaphelyzet</button><label class="pb-review-check"><input id="pb3-labels" type="checkbox" checked> Posztjelölés</label><label class="pb-review-check"><input id="pb3-paths" type="checkbox"> Nyilak</label><label class="pb-review-check"><input id="pb3-ball-follow" type="checkbox"> Labda felé néz</label></div>
+<canvas id="pb3-canvas" width="1280" height="720" tabindex="0" aria-label="Forgatható háromdimenziós kézilabdapálya"></canvas>
+<div class="pb-actions"><button id="pb3-play" class="pb-button pb-primary">▶ Lejátszás</button><button id="pb3-reset" class="pb-button">Újrakezdés</button><button id="pb3-prev" class="pb-button">← Lépés</button><button id="pb3-next" class="pb-button">Lépés →</button><input id="pb3-time" class="pb-review-range" type="range" min="0" max="1000" step="1" value="0" aria-label="Animáció idővonala"></div>
+<p id="pb3-info" role="status"></p><p id="pb3-note" class="pb-muted"></p><p class="pb-muted">Húzással körbenézés, görgővel zoom. A mentett testirány, egyéni időzítés, felugrás és labdavezetés jelölése alapján modellezett mozgás. Sematikus 3D játékosmodellek; tényleges VR-szemüveg még nem támogatott.</p>
+</div></dialog>
+<style>
+.pb-review-dialog{margin:auto;width:min(1450px,96vw);max-width:96vw;max-height:96dvh;padding:0;border:1px solid #45606b;background:#101b24;color:#edf5f5;border-radius:12px;overflow:auto}.pb-review-dialog::backdrop{background:#071019dc}.pb-review-shell{padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere}.pb-review-heading,.pb-review-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pb-review-heading{justify-content:space-between}.pb-review-heading h2,.pb-review-heading p{margin:0}.pb-review-toolbar .pb-field{min-width:120px;margin:0}.pb-review-check{display:flex;gap:6px;align-items:center;font-size:13px}.pb-review-check input{width:auto}.pb-review-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pb-review-columns h3{margin:0 0 8px;font-size:14px}.pb-review-columns video,.pb-review-columns canvas{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#080e13;border-radius:9px}.pb-review-range{flex:1;min-width:120px;accent-color:#24d995}.pb-review-shell p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}#pb3-canvas{display:block;width:100%;height:auto;max-height:62dvh;object-fit:contain;touch-action:none;cursor:grab;background:#111b24;border-radius:8px}#pb3-canvas:active{cursor:grabbing}@media(max-width:750px){.pb-review-columns{grid-template-columns:1fr}.pb-review-shell{padding:10px}}
+</style>
+
+<script src="./playbook-motion.js?v=1"></script>
+<script src="./playbook-player-view.js?v=4"></script>
+<script src="./playbook-study.js?v=1"></script>
+<script src="./playbook-student.js?v=1"></script>
+</body></html>

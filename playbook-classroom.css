@@ -1,0 +1,113 @@
+/* Shared by the editor dialogs and the dedicated mobile player page. */
+.class-dialog,.student-app {
+  --mint:#68e9b0;--soft:#aabfcb;--ink:#0c151d;--stroke:#30434f;
+  color:#f4f8fa;background:#0e1921;line-height:1.45;overflow-wrap:anywhere;
+  color-scheme:dark;font:normal 15px/1.45 system-ui,sans-serif
+}
+.class-dialog {width:min(920px,96vw);max-width:96vw;max-height:94vh;max-height:94dvh;padding:0;
+  margin:auto;border:1px solid #41616a;border-radius:18px;overflow:auto;overscroll-behavior:contain}
+.class-dialog::backdrop{background:#040c12de}
+.class-wrap{padding:clamp(12px,2.4vw,24px);min-width:0}
+.class-top,.class-toolbar,.class-tabs{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.class-top{justify-content:space-between;margin-top:0}
+.class-top>div{flex:1;min-width:125px}
+.class-top h2,.student-app h1{font-size:clamp(19px,3vw,26px);line-height:1.2;letter-spacing:-.03em}
+.class-tag,.class-dialog .class-tag{color:var(--mint);letter-spacing:.1em;font-size:12px;font-weight:800;margin-bottom:4px}
+.class-tabs{border-bottom:1px solid var(--stroke);padding-bottom:12px}
+.class-tabs .pb-button{flex:1;padding:8px;min-width:min-content}
+.class-toolbar{align-items:flex-end}
+.class-toolbar .pb-field{flex:1 1 155px;min-width:0}
+.class-dialog .pb-button,.student-app .pb-button{min-height:44px;padding:10px 14px;border:1px solid #37515e;
+  border-radius:10px;background:#1a2c39;color:#fff;text-decoration:none;cursor:pointer;line-height:1.35;
+  white-space:normal;font-size:14px;font-weight:650;max-width:100%;overflow-wrap:anywhere}
+.class-dialog .pb-primary,.student-app .pb-primary,#class-tabs .pb-selected{background:#64e3a8!important;color:#052a22;border-color:#76e5b3!important}
+.class-dialog .pb-button:disabled,.student-app .pb-button:disabled{opacity:.42;cursor:default}
+.class-dialog .pb-button:not(:disabled):hover,.student-app .pb-button:hover{border-color:var(--mint);filter:brightness(1.09)}
+.class-dialog .pb-button.class-danger{color:#ffb4b1}
+.class-dialog .pb-field,.student-app .pb-field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--soft);min-width:0}
+.class-dialog :is(input:not([type=range]),select),.student-app :is(input:not([type=range]),select){
+  max-width:100%;min-width:0;background:#09131b;color:white;border:1px solid #395160;min-height:44px;
+  padding:10px 12px;border-radius:9px;font-size:16px;user-select:text}
+.class-dialog input[readonly]{width:100%;font-size:13px}
+.class-dialog .pb-muted,.student-app .pb-muted,.class-dialog .pb-item p{font-size:14px;color:var(--soft);line-height:1.55}
+.class-dialog .pb-item,.student-app .pb-item{padding:16px;border:1px solid var(--stroke);border-radius:14px;background:#15232d;margin:12px 0}
+.class-dialog .pb-item h3,.student-app h3{margin:0 0 6px;font-size:18px}
+.class-dialog .pb-item p,.student-app .pb-item p{margin:6px 0}
+.class-msg{color:#ffc480;line-height:1.4;margin:8px 0}
+.class-msg:empty{margin:0}
+.class-empty{padding:22px 10px;text-align:center;border:1px dashed #455868;border-radius:12px;margin:15px 0;color:#b9c9d2}
+.class-report{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:10px;border-top:1px solid var(--stroke);padding:11px 0;font-size:14px}
+.class-report span{color:#bdd1dd}
+.class-fields{border:0;min-width:0;margin:10px 0 0}
+.class-fields:disabled{opacity:.6}
+#pb-question-tip{margin-top:8px}
+#pb-book-name:disabled{opacity:.5}
+#view-playbook-list .pb-item{overflow-wrap:anywhere}
+#view-playbook-list .pb-field,#view-playbook-edit .pb-field{min-width:0}
+#pb-question .pb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.study-dialog{width:min(810px,96vw)}
+.study-stage{margin-top:10px}
+#study-canvas{display:block;width:100%;max-height:52vh;max-height:52dvh;object-fit:contain;aspect-ratio:5/3;border-radius:11px;background:#0b141a}
+.study-stage .class-top{margin:6px 0;font-size:13px;color:var(--soft)}
+#study-pos{color:var(--mint);font-weight:bold}
+#study-seek{width:100%;accent-color:var(--mint);min-height:26px}
+#study-play{flex:1}
+#study-note{white-space:pre-wrap;color:var(--mint);margin:7px 0}
+#study-notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+#study-notes div{padding:12px;background:#142530;border-radius:10px}
+#study-notes p{color:#c0d3de;white-space:pre-wrap;font-size:14px}
+.study-quiz{margin:12px 0}
+.study-quiz>.pb-button{margin:4px 6px 4px 0}
+.study-options{display:grid;gap:8px;margin:10px 0}
+.study-options .pb-button{text-align:left;justify-content:flex-start;font-size:16px;padding:14px}
+.study-result{border-left:3px solid #60dcaf;padding:12px;background:#142632;margin:8px 0}
+.study-result.wrong{border-color:#ff9968}
+.study-result p{margin:6px 0}
+.class-dialog [hidden],.student-app [hidden]{display:none!important}
+.student-app{margin:0;min-height:100vh;background:#0a141c}
+.student-app *{box-sizing:border-box;font-family:inherit}
+.student-app main{max-width:840px;margin:auto;padding:20px 16px 70px}
+.student-app :is(p,h1,h2,h3){margin:0}
+.student-app a{color:var(--mint)}
+.student-app .login-card{max-width:460px;margin:8vh auto 20px}
+.student-app .login-card .pb-field{margin:14px 0}
+.student-app .login-card .pb-button{flex:1 1 135px}
+.student-app .student-variant{width:100%;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin:9px 0}
+.student-variant span{color:#bad0db;font-size:13px;font-weight:400}
+.student-app .student-variant strong{font-size:16px;color:#edfff8}
+.student-app .lesson-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
+.student-app .lesson-list .pb-item{margin:0}
+@media(max-width:600px){
+  .class-report{grid-template-columns:1fr;gap:4px}
+  .class-dialog .class-toolbar{gap:7px}
+  .class-dialog .pb-button{padding:9px 11px}
+  .class-dialog .class-tabs{gap:5px}
+  .class-tabs .pb-button{font-size:12px;padding:8px 5px}
+  #study-3d{width:100%}
+  #pb-question .pb-grid{grid-template-columns:minmax(0,1fr)}
+  .student-app main{padding:16px 12px}
+  .class-dialog .pb-item{padding:12px}
+}
+/* Native selects on WebKit can paint a light system surface under white text. */
+#pb-export-dialog select,#view-playbook-edit select,#view-playbook-list select,.pb-review-dialog select,.class-dialog select,.student-app select{
+  color-scheme:dark;appearance:none;-webkit-appearance:none;min-height:44px;
+  color:#edf7fb;background-color:#101d27;
+  background-image:linear-gradient(45deg,transparent 50%,#b1c9d5 50%),linear-gradient(135deg,#b1c9d5 50%,transparent 50%);
+  background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;
+  padding-right:34px;text-overflow:ellipsis;max-width:100%;
+}
+#view-playbook-edit option,#view-playbook-list option,.pb-review-dialog option{background:#101d27;color:#edf7fb}
+.pb-review-dialog .pb-review-heading>div{flex:1;min-width:130px}
+.pb-review-dialog .pb-field{min-width:0;max-width:100%}
+.pb-review-dialog .pb-review-toolbar .pb-field{flex:1 1 135px}
+.student-app .pb-review-dialog .pb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#pb-class .class-toolbar input[readonly]{width:100%}
+#view-playbook .menu-card{font-size:15px}
+@media(max-width:425px){
+  .pb-review-dialog .pb-review-heading h2{font-size:18px}
+  .pb-review-dialog .pb-review-toolbar .pb-field{flex-basis:125px}
+  .class-tabs .pb-button{min-width:0}
+  #study-controls .pb-button{padding:9px}
+}
+#pb-export-dialog{margin:auto}
