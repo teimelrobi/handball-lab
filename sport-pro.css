@@ -139,3 +139,35 @@ button:disabled{cursor:not-allowed}
 .ks-video a{color:var(--ks-teal)}
 .ks-video #error{background:#fff1f3;color:#b32b42}
 }
+
+@media screen{
+.ks-coach :is(#playerDataPanel,#amPanel){background:#fff;color:var(--ks-ink);border-color:var(--ks-line);box-shadow:var(--ks-shadow)}
+.ks-coach :is(#playerDataPanel,#amPanel) :is(h3,h4,.amSummaryNumber,.amHighlight){color:var(--ks-teal)}
+.ks-coach #playerDataPanel :is(label,.pdMessage,.pdNote),.ks-coach #amPanel :is(.amSmall,.amField,.amSummaryLabel,.amSummaryDuration,.amSummaryNote){color:var(--ks-muted)}
+.ks-coach :is(#playerDataPanel,#amPanel) :is(input,select){background:#f8fafc;color:var(--ks-ink);border-color:#cddbe7}
+.ks-coach :is(#playerDataPanel,#amPanel) :is(td,th){border-color:var(--ks-line)}
+.ks-coach :is(#playerDataToggle,#amButton),.ks-coach #playerDataPanel button{background:var(--ks-teal);color:white;border-color:var(--ks-teal)}
+.ks-coach #playerDataPanel button.pdSecondary,.ks-coach #amPanel button{background:#edf4f8;color:var(--ks-navy);border-color:#cbdbe6}
+.ks-coach #amPanel :is(.amMonth,.amEditor,.amSummaryCard,.amTickLabel){background:#f8fafc;border-color:var(--ks-line);color:var(--ks-ink)}
+.ks-coach #amPanel .amMonth summary{background:#e8f0f7;color:var(--ks-navy)}
+.ks-coach #amPanel .amDay{border-color:var(--ks-line)}
+.ks-coach #amPanel .amInfo,.ks-coach #amPanel button.amSession{background:#e5f4f3;color:#075e68;border-color:#a6d2d3}
+.ks-coach #amPanel .amTickLabel:has(input:checked){background:#dcefeb;color:#11604e;border-color:#69b5a2}
+.ks-coach #amPanel button.amDanger{background:#fff1f3;color:#ad2940;border-color:#efc0c9}
+.ks-coach :is(#view-clip-editor,#view-clip-projects,#view-opponent-analysis,#view-archive,#view-team-manager,#view-match-setup,#view-career-stats) :is(input[type=text],input:not([type]),input[type=number],select,textarea){background:#f8fafc;color:var(--ks-ink);border:1px solid #cbdbe6;border-radius:8px;min-height:36px}
+.ks-coach .btn-arch-action{border-radius:8px}
+.ks-coach .btn-arch-action:not(.btn-arch-stat):not(.btn-arch-video):not(.btn-arch-delete):not(.btn-arch-csv){background:#e8eff6;color:var(--ks-navy)}
+.ks-coach .btn-arch-stat{background:#226b99;color:#fff}
+.ks-coach :is(.btn-arch-video,.stat-tab-btn.active.summary-tab){background:#6852a0;color:white}
+.ks-coach .btn-arch-delete{background:#c4374e;color:white}
+.ks-coach .btn-arch-csv{background:#f8fafc;color:var(--ks-navy);border:1px solid var(--ks-line)}
+.ks-coach .stat-card-title[style*="color:#fff"],.ks-coach #stat-dashboard td[style*="color:#fff"],.ks-coach #view-career-stats b[style*="color:#fff"],.ks-coach select[style*="color:white"]{color:var(--ks-ink)!important}
+.ks-coach :is(.shot-zone.selected,.shot-wing-btn.selected,.c-node.selected,.g-node.selected){color:white}
+.ks-coach .shot-zone.selected .zone-distance{color:#e4ffff}
+.ks-coach .logo-icon{background:var(--ks-navy);color:#fff}
+.ks-coach .scoreboard,.ks-coach .stats-panel,.ks-coach .sidebar{box-shadow:var(--ks-shadow)}
+.ks-coach .timer-display,.ks-coach .score-display{font-variant-numeric:tabular-nums;color:var(--ks-navy)}
+.ks-coach .match-setup-form{border-color:var(--ks-line);box-shadow:var(--ks-shadow)}
+.ks-coach .menu-card:focus-visible{outline:3px solid var(--ks-teal);outline-offset:3px}
+.ks-shot .compare-toggle,.ks-shot label[style*="display:flex"]{color:var(--ks-ink)}
+}
