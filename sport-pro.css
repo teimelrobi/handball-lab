@@ -125,9 +125,9 @@ button:disabled{cursor:not-allowed}
 .ks-shot .canvas-title{color:var(--ks-navy)}
 .ks-shot .profile-kpis div{background:#eaf4f5}
 .ks-shot .profile-kpis strong{color:#08717d}
-.ks-shot .profile-heat div{color:var(--ks-ink);background:#eef3f8!important;border:1px solid #d6e3ec}
+.ks-shot .profile-heat div{color:var(--ks-ink);border:1px solid #d6e3ec;background-color:#eef3f8}
 .ks-shot .profile-heat small{color:var(--ks-muted)}
-.ks-shot .profile-heat div[style*="rgba"]{background:color-mix(in srgb,#b8e3cc 60%,#fff)!important}
+.ks-shot .profile-heat div[style*="#1a3033"],.ks-shot .profile-heat div[style*="rgb(26, 48, 51)"]{background:#eef3f8!important}
 .ks-dynamics{background:var(--ks-bg);color:var(--ks-ink)}
 .ks-dynamics header{background:linear-gradient(105deg,#183a56,#087f8c)}
 .ks-dynamics section,.ks-dynamics .panel,.ks-dynamics .metric{border-color:var(--ks-line);border-radius:14px;box-shadow:var(--ks-shadow)}
