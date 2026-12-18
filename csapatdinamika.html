@@ -50,7 +50,7 @@
 @media(max-width:860px){.overviewGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.noteCards{grid-template-columns:1fr}.noteCard.wide{grid-column:auto}}
 @media(max-width:520px){.overviewGrid{grid-template-columns:1fr}.topbar{padding:12px}.upload{width:100%}}
 </style></head>
-<body><header><div class="inner"><h1>KéziStat · Csapatdinamika</h1><p>Személyiség és csapatkohézió · egyéni edzői következtetések · szociometria és klikkek</p></div></header>
+<body class="ks-dynamics"><header><div class="inner"><h1>KéziStat · Csapatdinamika</h1><p>Személyiség és csapatkohézió · egyéni edzői következtetések · szociometria és klikkek</p></div></header>
 
 <div class="topbar">
  <div class="tabs" role="tablist" aria-label="Csapatdinamika részei">
@@ -335,4 +335,5 @@ const loaded=Object.values(dynamicsCache().snapshots).length;
 $('globalStatus').textContent=loaded?'Automatikusan betöltve: '+loaded+' mentett csapat/korosztály – az adatok ebben a böngészőben maradnak.':
  'A kérdőíves Excel egyszeri betöltése szükséges ezen a böngészőn; a KéziStatban lévő új játékosokat már látod.';
 window.teamDynamicsSwitchClub=(club)=>{if(!club)return;const x=$('globalClub');if([...x.options].some(o=>o.value===club)){x.value=club;dynamicsSwitch()}};
-</script><script src="./csapatdinamika-teljesitmeny.js"></script><script src="./csapatdinamika-optimalizalo.js"></script></body></html>
+</script><script src="./csapatdinamika-teljesitmeny.js"></script><script src="./csapatdinamika-optimalizalo.js"></script><link rel="stylesheet" href="./sport-pro.css?v=1">
+</body></html>
