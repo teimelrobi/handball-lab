@@ -24,7 +24,7 @@ async function load(saved){
  if(cloudUser?.id&&cloudClient){for(let i=0;;i+=100){const {data,error}=await cloudClient.from('handball_playbook').select('play_id,data').eq('user_id',uid).order('play_id').range(i,i+99);if(error)throw error;if(token!==request||uid!==identity())return;list.push(...arr(data).map(r=>r.data));if(arr(data).length<100)break;}}
  else {const raw=localStorage.getItem('kezistat_playbook_v1');list=raw===null?[{id:'csurgo-bal',name:'Csurgó bal'}]:JSON.parse(raw);}
  if(token!==request||uid!==identity())return;
- catalog=arr(list).filter(p=>p?.id&&p.name&&!['Védekezés','Visszarendeződés'].includes(p.category));fill(saved);$('ks-figure-status').textContent=catalog.length+' támadó figura';
+ const chosen=$('ks-figure').value?{id:$('ks-figure').value,name:$('ks-figure').selectedOptions[0].textContent.replace(/ \(korábbi figura\)$/,''),variantId:$('ks-variant').value,variantName:$('ks-variant').selectedOptions[0]?.textContent}:null;catalog=arr(list).filter(p=>p?.id&&p.name&&!['Védekezés','Visszarendeződés'].includes(p.category));fill(chosen);$('ks-figure-status').textContent=catalog.length+' támadó figura';
  }catch(e){if(token===request&&uid===identity())$('ks-figure-status').textContent='A Playbook nem tölthető be. A korábbi jelölés megmarad.';}
 }
 function open(){const ev=editingEventId?globalEvents.find(e=>e.id===editingEventId):null;load(ev?.playbookFigure||null);visibility();}
