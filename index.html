@@ -4202,6 +4202,7 @@ function renderCareerTeamStats(teamName) {
         }
         function loadLiveVideo(event, driveRef=null) {
             const file = event.target.files[0]; if(!file) return;
+            if(!driveRef)window.KSAnalysisDrive?.invalidate();
             if(activeMatch)activeMatch.analysisDriveVideo=driveRef;
             window.KSAnalysisDrive?.releaseLive();
             if(activeMatch)activeMatch.manualAnalysisClock=true;
@@ -4225,6 +4226,7 @@ function renderCareerTeamStats(teamName) {
                     }
                 }
             };
+            if(!driveRef)saveLiveState();
         }
 
         function setLiveVideoSync() {
