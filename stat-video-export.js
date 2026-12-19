@@ -1,0 +1,85 @@
+/* STAT → video room → MP4. Uses existing event IDs, clock mapping and encoder. */
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const same=(a,b)=>String(a??'')===String(b??'');
+const types={all:'Összes esemény',shots:'Összes lövés',goals:'Gólok',assists:'Gólpasszok',keypass:'Kulcspasszok',won7:'Kiharcolt 7 méteresek',won2:'Kiharcolt 2 percek',steals:'Labdaszerzések',errors:'Hibák',saves:'Védések',faced:'Kapura érkező lövések'};
+function selectEvents(events,side,num,kind,keeper,passesFilter){
+ const other=side==='home'?'away':'home';
+ return events.filter(e=>{
+  if(!passesFilter(e,side))return false;
+  const direct=e.team===side&&same(e.playerNum,num),gk=keeper&&e.team===other&&e.group==='shot'&&e.defendingGk!=null&&String(e.defendingGk)!==''&&same(e.defendingGk,num),assist=e.team===side&&e.assist!=null&&String(e.assist)!==''&&same(e.assist,num);
+  switch(kind){
+   case 'all':return direct||gk||assist;
+   case 'shots':return direct&&e.group==='shot';
+   case 'goals':return direct&&e.group==='shot'&&e.result==='Gól';
+   case 'assists':return assist;
+   case 'keypass':return direct&&e.group==='attack'&&e.result==='Kulcspassz';
+   case 'won7':return direct&&e.group==='attack'&&e.result==='Kiharcolt 7m';
+   case 'won2':return direct&&e.group==='attack'&&e.result==='Kiharcolt 2 perc';
+   case 'steals':return direct&&e.group==='defense'&&e.result==='Labdaszerzés';
+   case 'errors':return direct&&e.group==='error';
+   case 'saves':return gk&&e.result==='Védés';
+   case 'faced':return gk&&['Gól','Védés'].includes(e.result);
+   default:return false;
+  }
+ });
+}
+function openPlayer(side,num,kind){
+ const roster=side==='home'?activeMatch.homeRoster:activeMatch.awayRoster,p=(roster||[]).find(x=>same(x.num,num));if(!p)return;
+ const evs=selectEvents(globalEvents,side,num,kind,!!p.isGk,eventMatchesStatStrength);
+ if(!evs.length)return alert('Ehhez a mutatóhoz nincs rögzített esemény.');
+ const filter={kind:'player-stat',label:p.name+' · '+types[kind],eventIds:[...new Set(evs.map(e=>e.id))],preRoll:5,player:{num:p.num,name:p.name},side};
+ $('stat-dashboard').style.display='none';openVideoRoom(activeMatch.id||null,filter,true);
+}
+function link(cell,text,side,p,kind){const b=document.createElement('button');b.type='button';b.className='ks-stat-video-link';b.textContent=text;b.title=types[kind]+' · videójelenetek';b.onclick=e=>{e.stopPropagation();openPlayer(side,p.num,kind);};cell.append(b);}
+function decorate(side){
+ const roster=(side==='home'?activeMatch.homeRoster:activeMatch.awayRoster)||[];
+ for(const [id,gk] of [['stat-table-players',false],['stat-table-gk',true]]){
+ const rows=Array.from($(id).querySelectorAll('tbody tr')),players=roster.filter(p=>p.name?.trim()&&!!p.isGk===gk);
+ rows.forEach((tr,i)=>{const p=players[i];if(!p)return;const cells=tr.cells;
+ const name=document.createElement('button');name.type='button';name.className='ks-stat-video-link ks-stat-video-all';name.textContent='▶';name.title='Összes játékosesemény';name.onclick=e=>{e.stopPropagation();openPlayer(side,p.num,'all');};cells[0].append(' ',name);
+ const counts=cells[2].textContent.split('/').map(x=>x.trim());cells[2].replaceChildren();link(cells[2],counts[0],side,p,gk?'saves':'goals');cells[2].append(' / ');link(cells[2],counts[1]||'0',side,p,gk?'faced':'shots');
+ const pct=cells[3].textContent;cells[3].replaceChildren();link(cells[3],pct,side,p,gk?'faced':'shots');
+ if(!gk)for(const [col,kind] of [[4,'assists'],[5,'keypass'],[6,'won7'],[7,'won2'],[8,'steals'],[9,'errors']]){const value=cells[col].textContent;cells[col].replaceChildren();link(cells[col],value,side,p,kind);}
+ });
+ }
+}
+function plan(events,match,duration,before,after,mapper){
+ const clips=[],skipped=[];const seen=new Set();
+ for(const e of events){if(seen.has(e.id))continue;seen.add(e.id);let time=null,estimated=false;
+ if(typeof e.videoTime==='number'&&Number.isFinite(e.videoTime)&&e.videoTime>=0)time=e.videoTime;
+ else {const period=Number(e.period),raw=Number(e.seconds);if([1,2].includes(period)&&e.seconds!=null&&Number.isFinite(raw)&&raw>=0){const sec=period===2&&raw>=1800?raw-1800:raw;const mapped=mapper((period-1)*1800+sec,period,match);const sync=match.videoSyncPoints?.[String(period)];if(Number.isFinite(mapped))time=mapped;else if(sync!==undefined&&sync!==null&&sync!==''&&Number.isFinite(Number(sync)))time=Number(sync)+sec;estimated=true;}}
+ if(time===null||time<0||time>=duration){skipped.push(e);continue;}
+ const start=Math.max(0,time-before),end=Math.min(duration,time+after);if(end-start<.1){skipped.push(e);continue;}
+ clips.push({id:e.id,start,end,estimated,category:e.result||e.action||e.group||'Esemény',player:{num:e.playerNum||'',name:e.playerName||''},event:e});
+ }
+ return {clips:clips.sort((a,b)=>a.start-b.start),skipped};
+}
+let draft=null,selected=new Set();
+function render(){const root=$('ks-room-export-list');root.replaceChildren();if(!draft)return;const video=$('match-video');const result=plan(draft.events.filter(e=>selected.has(e.id)),draft.match,video.duration,Number($('ks-room-before').value),Number($('ks-room-after').value),officialVideoTimeAtGame);
+ const byId=new Map(result.clips.map(c=>[c.id,c]));for(const e of draft.events){const label=document.createElement('label');label.className='ks-room-export-row';const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(e.id);check.onchange=()=>{if(check.checked)selected.add(e.id);else selected.delete(e.id);render();};const t=document.createElement('span');const c=byId.get(e.id);t.textContent=[e.time,e.playerName,e.result||e.action,c?(formatTime(c.start)+'–'+formatTime(c.end)+(c.estimated?' · becsült':'')):''].filter(Boolean).join(' · ');label.append(check,t);root.append(label);}
+ $('ks-room-export-status').textContent=result.clips.length+' exportálható jelenet · '+Math.round(result.clips.reduce((a,c)=>a+c.end-c.start,0))+' mp'+(result.skipped.length?' · '+result.skipped.length+' nem időzíthető jelenet kihagyva':'')+(result.clips.some(c=>c.estimated)?' · Becsült videóidő is szerepel.':'');
+ $('ks-room-export-run').disabled=!result.clips.length;
+}
+function open(){if(clipExportBusy)return alert('Másik export folyamatban van.');const v=$('match-video');if(!v.videoWidth||!Number.isFinite(v.duration)||v.duration<=0)return alert('Előbb töltsd be a mérkőzésvideót.');const evs=videoEventList();if(!evs.length)return alert('A szűréshez nincs jelenet.');v.pause();draft={events:evs.slice(),match:currentVideoMatch,src:v.src,user:cloudUser?.id||'local',player:currentVideoFilter?.player?{...currentVideoFilter.player}:null};selected=new Set(evs.map(e=>e.id));$('ks-room-export-title').textContent=currentVideoFilter?.label||'Szűrt események exportja';$('ks-room-export-dialog').showModal();render();}
+async function run(){
+ if(!draft||clipExportBusy)return;const d=draft,v=$('match-video'),status=$('ks-room-export-status');
+ if(d.match!==currentVideoMatch||d.src!==v.src||d.user!==(cloudUser?.id||'local'))return alert('A mérkőzés vagy videó megváltozott. Nyisd meg újra az exportot.');
+ const result=plan(d.events.filter(e=>selected.has(e.id)),d.match,v.duration,Number($('ks-room-before').value),Number($('ks-room-after').value),officialVideoTimeAtGame);
+ if(!result.clips.length)return;
+ if(result.clips.some(c=>c.estimated)&&!confirm('A kijelölt jelenetek között becsült videóidőpontok is vannak. Ellenőrizted a szinkront?'))return;
+ if(result.skipped.length&&!confirm(result.skipped.length+' jelenetnek nincs használható videóidőpontja. Folytatod a többi exportját?'))return;
+ const captions=$('ks-room-caption').checked,merge=$('ks-room-merge').checked,stamp='stat_'+Date.now(),temp=[];let ff;clipExportBusy=true;$('ks-room-export-run').disabled=true;$('ks-room-export-controls').inert=true;$('ks-room-export-list').inert=true;$('ks-room-export-close').disabled=true;
+ try{
+  status.textContent='Forrásvideó előkészítése…';
+  let source=roomVideoFile;if(!source){const response=await fetch(d.src);if(!response.ok)throw Error('A betöltött videó nem olvasható.');source=await response.blob();}
+  ff=await clipLoadFfmpeg(status);const src=stamp+'_source.mp4';temp.push(src);await ff.writeFile(src,new Uint8Array(await source.arrayBuffer()));const parts=[];
+  for(let i=0;i<result.clips.length;i++){const c=result.clips[i],out=stamp+'_'+i+'.mp4';if(d.player)c.player=d.player;temp.push(out);status.textContent='Jelenet vágása: '+(i+1)+' / '+result.clips.length;const code=await clipExportPart(ff,c,src,out,stamp+'_p'+i,captions,false);if(code!==0)throw Error('Jelenet '+(i+1)+' · FFmpeg '+code);parts.push(out);if(!merge){clipDownload(new Blob([await ff.readFile(out)],{type:'video/mp4'}),'kezistat-jelenet-'+(i+1)+'.mp4');await ff.deleteFile(out);}}
+  if(merge){const out=stamp+'_merged.mp4';temp.push(out);if(parts.length===1){clipDownload(new Blob([await ff.readFile(parts[0])],{type:'video/mp4'}),'kezistat-stat-jelenetek.mp4');}else{await clipJoinMp4Parts(ff,parts,out,status);clipDownload(new Blob([await ff.readFile(out)],{type:'video/mp4'}),'kezistat-stat-jelenetek.mp4');}}
+  status.textContent='Elkészült · '+result.clips.length+' jelenet. Letöltés elindítva.';
+ }catch(e){status.textContent='MP4-export hiba: '+e.message;}finally{if(ff)for(const f of temp)try{await ff.deleteFile(f);}catch(e){}clipExportBusy=false;$('ks-room-export-run').disabled=false;$('ks-room-export-controls').inert=false;$('ks-room-export-list').inert=false;$('ks-room-export-close').disabled=false;}
+}
+$('ks-room-before').onchange=render;$('ks-room-after').onchange=render;$('ks-room-all').onclick=()=>{selected=new Set(draft.events.map(e=>e.id));render();};$('ks-room-none').onclick=()=>{selected.clear();render();};$('ks-room-export-run').onclick=run;$('ks-room-export-close').onclick=()=>{if(!clipExportBusy)$('ks-room-export-dialog').close();};$('ks-room-export-dialog').addEventListener('cancel',e=>{if(clipExportBusy)e.preventDefault();});
+window.KSStatVideo={decorate,open,selectEvents,plan};
+})();
