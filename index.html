@@ -6804,9 +6804,14 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
                 evs=evs.filter(e=>ids.has(e.id));
             }
             const f=videoRoomFilterState;
-            if(f.team)evs=evs.filter(e=>e.team===f.team);
+            const playerParts=f.player?f.player.split(':'):null;
+            const playerSide=playerParts?.[0],playerNum=playerParts?.slice(1).join(':');
+            const playerRoster=playerSide==='home'?currentVideoMatch.homeRoster:currentVideoMatch.awayRoster;
+            const isKeeper=!!playerParts&&(playerRoster||[]).some(p=>String(p.num)===playerNum&&p.isGk);
+            const keeperEvent=e=>isKeeper&&e.team===(playerSide==='home'?'away':'home')&&e.group==='shot'&&String(e.defendingGk??'')===playerNum;
+            if(f.team)evs=evs.filter(e=>e.team===f.team||(f.team===playerSide&&keeperEvent(e)));
             if(f.period)evs=evs.filter(e=>String(e.period)===f.period);
-            if(f.player)evs=evs.filter(e=>e.team+':'+String(e.playerNum)===f.player);
+            if(f.player)evs=evs.filter(e=>e.team+':'+String(e.playerNum)===f.player||keeperEvent(e));
             if(f.group)evs=evs.filter(e=>e.group===f.group);
             if(f.result)evs=evs.filter(e=>String(e.result||'')===f.result);
             if(f.attack)evs=evs.filter(e=>String(e.possessionAttackType||e.attackType||'')===f.attack);
@@ -6875,11 +6880,14 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
             const all=(currentVideoMatch.events||[]).slice().sort((a,b)=>
                 eventAbsoluteSeconds(a.period,a.seconds)-eventAbsoluteSeconds(b.period,b.seconds));
             if(!all.length){box.innerHTML='<div style="color:var(--text-muted);padding:10px;">Nincsenek rögzített események.</div>';return;}
+            const visible=new Set(videoEventList());
+            const filtered=!!currentVideoFilter||Object.values(videoRoomFilterState).some(Boolean);
             let home=0,away=0;
             const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
             const rows=all.map(e=>{
                 const goal=e.group==='shot'&&e.result==='Gól';
                 if(goal){if(e.team==='home')home++;else if(e.team==='away')away++;}
+                if(!visible.has(e))return '';
                 const title=e.group==='timeout'?'Időkérés':(e.group==='shot'?(goal?'GÓL':'Lövés · '+(e.result||'')):(e.result||e.action||e.group));
                 const player=e.group==='timeout'?'':('#'+esc(e.playerNum)+' '+esc(e.playerName));
                 const color=goal?'var(--green-accent)':'var(--text-muted)';
@@ -6888,7 +6896,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
                     '<span style="font-size:11px;min-width:73px;color:var(--text-muted);">'+esc(e.period)+'.F '+esc(e.time||formatTime(e.seconds))+'</span>'+
                     '<span style="flex:1;min-width:0;"><strong style="color:'+color+';">'+esc(title)+'</strong> <span style="font-size:11px;">'+player+'</span></span>'+score+'</div>';
             });
-            box.innerHTML='<div style="font-size:11px;color:var(--text-muted);margin-bottom:7px;">Időrendben · gólonkénti állás · kattintásra videóugrás</div>'+rows.join('')+
+            box.innerHTML='<div style="font-size:11px;color:var(--text-muted);margin-bottom:7px;">'+(filtered?'Szűrt idővonal · '+visible.size+' / '+all.length+' esemény':'Teljes idővonal')+' · valós mérkőzésállás · kattintásra videóugrás</div>'+(visible.size?rows.join(''):'<p style="padding:12px;color:var(--text-muted)">Nincs a szűrőknek megfelelő esemény.</p>')+
                 '<div style="padding:10px 5px;font-weight:bold;">Végeredmény: '+home+' : '+away+'</div>';
         }
         function renderVideoEvents() {
