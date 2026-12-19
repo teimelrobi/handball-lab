@@ -3398,7 +3398,7 @@ function renderCareerTeamStats(teamName) {
             return '<div style="background:'+bg+';border:1px solid var(--border-color);padding:4px 6px;border-radius:6px;font-size:11px;font-weight:bold;text-align:center;min-width:42px;">'+d.g+'/'+d.s+'<span style="display:block;font-size:9px;color:rgba(255,255,255,.7);font-weight:normal;">'+pct+'%</span></div>';
         }
         function careerShotMapHTML(map) {
-            const z=name=>careerShotZoneHTML((map||{})[name]);
+            const z=name=>'<div data-ks-shotfrom="'+name+'">'+careerShotZoneHTML((map||{})[name])+'</div>';
             return '<div style="display:flex;gap:22px;align-items:center;justify-content:center;flex-wrap:wrap;">'+
                 '<div class="visual-court" style="width:320px;min-width:320px;height:140px;max-width:100%;">'+
                     '<div class="visual-goal-area"></div><div class="visual-six-meter"></div><div class="visual-nine-meter"></div>'+
@@ -3410,11 +3410,11 @@ function renderCareerTeamStats(teamName) {
                     '<div style="position:absolute;left:50%;bottom:32px;transform:translateX(-50%);z-index:10;">'+z('Beálló')+'</div>'+
                 '</div>'+
                 '<div class="extra-stat-list" style="min-width:230px;">'+
-                    '<div class="extra-stat-item"><span>Betörés</span>'+careerShotZoneHTML((map||{})['Betörés'])+'</div>'+
-                    '<div class="extra-stat-item"><span>7 méteres</span>'+careerShotZoneHTML((map||{})['7 méteres'])+'</div>'+
-                    '<div class="extra-stat-item"><span>Indítás</span>'+careerShotZoneHTML((map||{})['Indítás'])+'</div>'+
-                    '<div class="extra-stat-item"><span>Lerohanás</span>'+careerShotZoneHTML((map||{})['Lerohanás'])+'</div>'+
-                    '<div class="extra-stat-item"><span>Üres kapu</span>'+careerShotZoneHTML((map||{})['Üres kapu'])+'</div>'+
+                    '<div class="extra-stat-item"><span>Betörés</span>'+z('Betörés')+'</div>'+
+                    '<div class="extra-stat-item"><span>7 méteres</span>'+z('7 méteres')+'</div>'+
+                    '<div class="extra-stat-item"><span>Indítás</span>'+z('Indítás')+'</div>'+
+                    '<div class="extra-stat-item"><span>Lerohanás</span>'+z('Lerohanás')+'</div>'+
+                    '<div class="extra-stat-item"><span>Üres kapu</span>'+z('Üres kapu')+'</div>'+
                 '</div>'+
             '</div>';
         }
@@ -3425,7 +3425,7 @@ function renderCareerTeamStats(teamName) {
             const max=Math.max(1,...zones.map(z=>Number(stats(z).s)||0));
             const cells=zones.map(z=>{
                 const d=stats(z),shots=Number(d.s)||0,goals=Number(d.g)||0,opacity=shots?(0.16+0.84*shots/max):0;
-                return '<div title="'+z+': '+goals+' gól / '+shots+' lövés" style="position:relative;min-height:78px;border:1px solid #a7bac2;background:rgba(255,77,66,'+opacity.toFixed(2)+');display:flex;align-items:center;justify-content:center;flex-direction:column;color:white;text-shadow:0 1px 3px #111;font-weight:bold;font-size:22px;">'+goals+'/'+shots+'<span style="font-size:10px;font-weight:normal">'+z+'</span></div>';
+                return '<div data-ks-shotto="'+z+'" title="'+z+': '+goals+' gól / '+shots+' lövés" style="position:relative;min-height:78px;border:1px solid #a7bac2;background:rgba(255,77,66,'+opacity.toFixed(2)+');display:flex;align-items:center;justify-content:center;flex-direction:column;color:white;text-shadow:0 1px 3px #111;font-weight:bold;font-size:22px;">'+goals+'/'+shots+'<span style="font-size:10px;font-weight:normal">'+z+'</span></div>';
             }).join('');
             const total=zones.reduce((n,z)=>n+(Number(stats(z).s)||0),0);
             const goals=zones.reduce((n,z)=>n+(Number(stats(z).g)||0),0);
@@ -3441,7 +3441,7 @@ function renderCareerTeamStats(teamName) {
             const zones=['Bal felső','Közép felső','Jobb felső','Bal félmagas','Közép','Jobb félmagas','Bal alsó','Közép alsó','Jobb alsó'];
             return '<div style="max-width:620px;margin:0 auto;">'+
                 '<div style="text-align:center;color:var(--text-muted);font-size:11px;margin-bottom:8px;">Védés / kaput eltaláló lövés · védési %</div>'+
-                '<div class="visual-goal" style="width:100%;margin:0;">'+zones.map(z=>careerGkZoneHTML((map||{})[z])).join('')+'</div>'+
+                '<div class="visual-goal" style="width:100%;margin:0;">'+zones.map(z=>'<div data-ks-gkto="'+z+'">'+careerGkZoneHTML((map||{})[z])+'</div>').join('')+'</div>'+
             '</div>';
         }
         function careerGkFromHTML(map) {
@@ -8933,6 +8933,7 @@ window.addEventListener('message',async e=>{
 @media(max-width:1000px){#view-video-room.vr-drawing #vr-workspace{grid-template-columns:145px minmax(0,1fr) minmax(190px,24%);gap:6px;padding:6px}#view-video-room.vr-drawing #vr-drawing-tools{padding:7px!important}}
 @media(max-width:700px){#view-video-room.vr-drawing #vr-workspace{grid-template-columns:105px minmax(0,1fr);grid-template-rows:minmax(230px,55dvh) minmax(0,1fr);overflow:auto!important}#view-video-room.vr-drawing #vr-events-column{grid-column:1/-1;grid-row:2;min-height:240px}#view-video-room.vr-drawing #match-video{max-height:55dvh!important}#view-video-room.vr-drawing #vr-drawing-tools button{font-size:11px}}
 </style><style>.ks-stat-video-link{border:0;background:#e6f4f4;color:#075d67;border-radius:5px;padding:3px 6px;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.ks-stat-video-link:hover{background:#087f8c;color:white}.ks-stat-video-all{font-size:11px}#ks-room-export-dialog{margin:auto;width:min(760px,95vw);max-height:88dvh;overflow:auto;background:white;color:#183a56;padding:20px;border:1px solid #cbdbe6;border-radius:15px}#ks-room-export-dialog::backdrop{background:#183a5685}#ks-room-export-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:15px 0}#ks-room-export-controls label{font-size:13px;display:flex;gap:6px;align-items:center}#ks-room-export-controls select{padding:7px;background:#f8fafc;color:#183a56;border:1px solid #cbdbe6;border-radius:6px}#ks-room-export-list{max-height:40dvh;overflow:auto;border:1px solid #d8e2eb;border-radius:8px}.ks-room-export-row{display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid #d8e2eb;font-size:13px}.ks-room-export-row input{accent-color:#087f8c}#ks-room-export-status{font-size:13px;line-height:1.5;margin:12px 0}</style>
-<dialog id="ks-room-export-dialog"><h2 id="ks-room-export-title">Jelenetek exportálása</h2><div id="ks-room-export-controls"><label>Esemény előtt <select id="ks-room-before"><option value="3">3 mp</option><option value="5" selected>5 mp</option><option value="8">8 mp</option><option value="10">10 mp</option><option value="15">15 mp</option></select></label><label>Esemény után <select id="ks-room-after"><option value="2">2 mp</option><option value="3" selected>3 mp</option><option value="5">5 mp</option><option value="8">8 mp</option></select></label><label><input id="ks-room-merge" type="checkbox" checked> Egybefűzött MP4</label><label><input id="ks-room-caption" type="checkbox" checked> Név és esemény felirata</label><button type="button" class="btn-arch-action" id="ks-room-all">Összes kijelölése</button><button type="button" class="btn-arch-action" id="ks-room-none">Kijelölés törlése</button></div><div id="ks-room-export-list"></div><p id="ks-room-export-status" role="status"></p><p style="font-size:12px;color:#53697d;margin:8px 0">A feldolgozás a böngészőben történik. A forrásvideó változatlan. A játékórából számolt időpontok becsültek; export előtt ellenőrizd a jeleneteket.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-stat-main" id="ks-room-export-run">MP4 letöltése</button><button type="button" class="btn-arch-action" id="ks-room-export-close">Bezárás</button></div></dialog><script src="./stat-video-export.js?v=2"></script>
+<dialog id="ks-room-export-dialog"><h2 id="ks-room-export-title">Jelenetek exportálása</h2><div id="ks-room-export-controls"><label>Esemény előtt <select id="ks-room-before"><option value="3">3 mp</option><option value="5" selected>5 mp</option><option value="8">8 mp</option><option value="10">10 mp</option><option value="15">15 mp</option></select></label><label>Esemény után <select id="ks-room-after"><option value="2">2 mp</option><option value="3" selected>3 mp</option><option value="5">5 mp</option><option value="8">8 mp</option></select></label><label><input id="ks-room-merge" type="checkbox" checked> Egybefűzött MP4</label><label><input id="ks-room-caption" type="checkbox" checked> Név és esemény felirata</label><button type="button" class="btn-arch-action" id="ks-room-all">Összes kijelölése</button><button type="button" class="btn-arch-action" id="ks-room-none">Kijelölés törlése</button></div><div id="ks-room-export-list"></div><p id="ks-room-export-status" role="status"></p><p style="font-size:12px;color:#53697d;margin:8px 0">A feldolgozás a böngészőben történik. A forrásvideó változatlan. A játékórából számolt időpontok becsültek; export előtt ellenőrizd a jeleneteket.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-stat-main" id="ks-room-export-run">MP4 letöltése</button><button type="button" class="btn-arch-action" id="ks-room-export-close">Bezárás</button></div></dialog><script src="./stat-video-export.js?v=3"></script>
+<style>.ks-stat-video-card{cursor:pointer;outline-offset:2px}.ks-stat-video-card:hover,.ks-stat-video-card:focus-visible{outline:2px solid #087f8c;filter:brightness(.97)}.career-mini.ks-stat-video-card b{text-decoration:underline;color:#087f8c}.career-mini.ks-stat-video-card b::after{content:" ▶";font-size:10px}</style>
 </body>
 </html>
