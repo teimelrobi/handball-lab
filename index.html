@@ -1655,7 +1655,7 @@ KOVÁCS DÁVID MÁTÉ
             <div class="logo-area">
                 <button class="back-btn" id="vr-back-btn" style="margin:0; padding: 6px 12px; margin-right: 15px; font-size:12px;" onclick="closeVideoRoom()"><i class="fas fa-arrow-left"></i> Archívum</button>
                 <div class="logo-icon" style="background:#9b59b6;"><i class="fas fa-video" style="color:#20364a;"></i></div>
-                <div class="logo-text" style="color:#9b59b6;">VIDEÓSZOBA</div>
+                <div class="logo-text" id="vr-mode-title" style="color:#9b59b6;">VIDEÓSZOBA</div><button type="button" class="btn-stat-main" id="vr-drawing-toggle" aria-pressed="false" onclick="roomToggleDrawingWorkspace()" style="margin-left:12px;padding:10px 15px;"><i class="fas fa-pen"></i> Rajzolás</button>
             </div>
             <div class="match-meta-bar" id="vr-match-title" style="color:var(--text-main); font-weight:bold; font-size:14px;">Hazai - Vendég</div>
         </div>
@@ -1667,9 +1667,9 @@ KOVÁCS DÁVID MÁTÉ
             <button class="btn-stat-main" id="vr-event-add" onclick="addVideoRoomEvent()" style="padding:9px 16px;"><i class="fas fa-plus"></i> Esemény rögzítése</button>
             <span id="vr-event-hint" style="font-size:11px;color:var(--text-muted)">Állítsd meg a videót a megfelelő pillanatnál, majd válaszd ki a játékost és az eseményt.</span>
         </div>
-        <div style="flex:1; display:flex; overflow:hidden; flex-direction: row;">
-            <div style="flex:2; display:flex; flex-direction:column; padding:20px; gap:15px; border-right:1px solid var(--border-color); overflow-y:auto;">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div id="vr-workspace" style="flex:1; display:flex; overflow:hidden; flex-direction: row;">
+            <div id="vr-video-column" style="flex:2; display:flex; flex-direction:column; padding:20px; gap:15px; border-right:1px solid var(--border-color); overflow-y:auto;">
+                <div id="vr-source-toolbar" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;gap:8px;">
                     <label class="file-upload-btn" style="background:var(--bg-card); border:1px solid var(--text-muted); color:#20364a; padding:10px 20px; border-radius:8px; cursor:pointer; font-weight:bold;">
                         <i class="fas fa-file-video"></i> Meccs videó betöltése (MP4)
                         <input type="file" id="video-file" accept="video/mp4,video/*" style="display:none;" onchange="loadVideoFile(event)">
@@ -1685,8 +1685,8 @@ KOVÁCS DÁVID MÁTÉ
                         <canvas id="room-draw-layer" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;pointer-events:none;"></canvas>
                     </div>
                 </div>
-                <div class="official-clock-strip" style="display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:9px 12px;background:var(--bg-panel);border:1px solid var(--border-color);border-radius:9px;">
-                    <strong style="font-size:12px;">Elemző eszközök</strong>
+                <div id="vr-drawing-tools" class="official-clock-strip" style="display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:9px 12px;background:var(--bg-panel);border:1px solid var(--border-color);border-radius:9px;">
+                    <strong style="font-size:12px;">Rajzoló és lejátszó eszközök</strong><button type="button" class="btn-arch-action" onclick="roomSetDrawMode('');document.getElementById('match-video').paused?document.getElementById('match-video').play().catch(()=>{}):document.getElementById('match-video').pause()">▶ / Ⅱ Lejátszás</button>
                     <select id="room-step-size" title="Léptetés mérete" style="padding:6px;"><option value="0.1">0,1 mp</option><option value="0.5" selected>0,5 mp</option><option value="1">1 mp</option><option value="2">2 mp</option></select>
                     <button class="btn-arch-action" onclick="roomStep(-1)">◀ Vissza</button><button class="btn-arch-action" onclick="roomStep(1)">Előre ▶</button>
                     <select id="room-speed" onchange="roomSetSpeed(this.value)" title="Lejátszási sebesség" style="padding:6px;"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
@@ -1701,7 +1701,7 @@ KOVÁCS DÁVID MÁTÉ
                     <div id="room-tactical-moments" style="width:100%;display:flex;flex-wrap:wrap;gap:7px;align-items:center;"></div>
                     <span id="room-tool-status" style="font-size:11px;color:var(--text-muted)">Rajzoláshoz állítsd meg a videót.</span>
                 </div>
-                <div class="official-clock-strip" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--bg-panel);border:1px solid var(--border-color);border-radius:9px;padding:9px 12px;">
+                <div id="vr-clock-tools" class="official-clock-strip" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--bg-panel);border:1px solid var(--border-color);border-radius:9px;padding:9px 12px;">
                     <label for="room-official-clock" style="font-size:12px;font-weight:bold;"><i class="far fa-clock"></i> Játékóra-szinkron</label>
                     <select id="room-official-half" style="background:var(--bg-card);color:#20364a;padding:7px;border:1px solid var(--border-color);border-radius:6px;" onchange="updateOfficialClockStatus('room')">
                         <option value="1">1. félidő</option><option value="2">2. félidő</option>
@@ -1711,7 +1711,7 @@ KOVÁCS DÁVID MÁTÉ
                     <span id="room-official-status" style="font-size:11px;color:var(--text-muted);">A videó megáll, amikor az időmezőbe kattintasz. A köztes idő becsült.</span>
                 </div>
                 
-                <div style="background:var(--bg-panel); padding:20px; border-radius:12px; border:1px solid var(--border-color);">
+                <div id="vr-sync-tools" style="background:var(--bg-panel); padding:20px; border-radius:12px; border:1px solid var(--border-color);">
                     <div style="color:var(--text-muted); font-size:12px; margin-bottom:15px;">
                         A pontos ugráshoz jelöld be a félidők kezdetét és végét a csúszkákkal! (A mozgatás tekeri a videót)
                     </div>
@@ -1744,7 +1744,7 @@ KOVÁCS DÁVID MÁTÉ
                 </div>
             </div>
             
-            <div style="flex:1; display:flex; flex-direction:column; padding:20px; background:var(--bg-panel); overflow-y:auto;">
+            <div id="vr-events-column" style="flex:1; display:flex; flex-direction:column; padding:20px; background:var(--bg-panel); overflow-y:auto;">
                 <div style="font-size:16px; font-weight:bold; border-bottom:1px solid var(--border-color); padding-bottom:10px; margin-bottom:15px;">Események (Kattints az ugráshoz vagy szerkesztéshez)</div>
                 <div class="video-room-search" aria-label="Videószoba eseményszűrői">
                     <label for="vr-filter-search" class="vr-search-label"><i class="fas fa-search"></i> Keresés az események között</label>
@@ -6461,6 +6461,16 @@ function renderCareerTeamStats(teamName) {
             if(context)context.innerText=(side==='home'?currentVideoMatch.homeName:currentVideoMatch.awayName)+' · '+(video?.src&&Number.isFinite(video.currentTime)?formatTime(video.currentTime):'Videó-idő nincs');
         }
                 let roomDrawMode='',roomDrawShapes=[],roomDrawCurrent=null,roomDrawPan={x:0,y:0},roomDrawDrag=null;
+        function roomToggleDrawingWorkspace(force){
+            const root=document.getElementById('view-video-room'),video=document.getElementById('match-video');
+            const on=typeof force==='boolean'?force:!root.classList.contains('vr-drawing');
+            if(on&&!video?.videoWidth){alert('Előbb tölts be egy mérkőzésvideót.');return;}
+            root.classList.toggle('vr-drawing',on);
+            const toggle=document.getElementById('vr-drawing-toggle');toggle.setAttribute('aria-pressed',String(on));toggle.textContent=on?'← Vissza a Videószobába':'✎ Rajzolás';
+            document.getElementById('vr-mode-title').textContent=on?'TAKTIKAI RAJZOLÓ':'VIDEÓSZOBA';
+            if(on)video.pause();else roomSetDrawMode('');
+            requestAnimationFrame(()=>roomRenderDraw());
+        }
         function roomDrawCanvas(){return document.getElementById('room-draw-layer');}
         function roomDrawPoint(e){
             const r=roomDrawCanvas().getBoundingClientRect();
@@ -6667,6 +6677,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
             document.getElementById('vr-match-title').innerText = `${currentVideoMatch.date || ''} | ${currentVideoMatch.homeName} - ${currentVideoMatch.awayName}`;
             const backBtn=document.getElementById('vr-back-btn'); if(backBtn) backBtn.innerHTML = returnToStats ? '<i class="fas fa-arrow-left"></i> Vissza a statisztikához' : '<i class="fas fa-arrow-left"></i> Archívum';
             showScreen('view-video-room');
+            roomToggleDrawingWorkspace(false);
             roomInitDraw();roomRenderTacticalMoments();roomClearDraw();roomSetDrawMode('');roomDrawMode='';roomDrawCanvas().style.pointerEvents='none';roomSetZoom();
             const halfSelect=document.getElementById('room-official-half');
             if(halfSelect) halfSelect.value=currentVideoFilter&&currentVideoFilter.kind==='timeline'&&Number(currentVideoFilter.value)>=6?'2':'1';
@@ -6682,6 +6693,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
         }
 
         function closeVideoRoom() {
+            roomToggleDrawingWorkspace(false);
             ++roomVideoRestoreToken;
             const videoNode = document.getElementById('match-video'); videoNode.pause(); videoNode.removeAttribute('src'); videoNode.load();
             if(roomVideoObjectUrl){URL.revokeObjectURL(roomVideoObjectUrl);roomVideoObjectUrl=null;}roomVideoFile=null;
@@ -8901,5 +8913,23 @@ window.addEventListener('message',async e=>{
 <style>.pdv-shell{width:min(1200px,100%);margin:auto}.pdv-selectors{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}.pdv-selectors label{display:grid;gap:5px;flex:1;min-width:180px;color:#183a56;font-weight:650}.pdv-shell :is(select,input:not([type=checkbox]),textarea){padding:10px;border:1px solid #cbdbe6;border-radius:8px;background:#f8fafc;color:#20364a;min-width:0;font:inherit;user-select:text}.pdv-shell textarea{min-height:75px;resize:vertical}.pdv-hero{background:linear-gradient(115deg,#183a56,#087f8c);color:white;padding:24px;border-radius:16px;margin-bottom:14px}.pdv-hero p{margin-top:7px;color:#d9eef4}.pdv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px}.pdv-metric,.pdv-card{background:white;border:1px solid #d8e2eb;border-radius:12px;padding:15px;box-shadow:0 3px 14px #183a5610}.pdv-metric{display:grid;gap:6px}.pdv-metric span,.pdv-muted{font-size:13px;color:#53697d;line-height:1.5}.pdv-metric strong{font-size:24px;color:#183a56}.pdv-card{margin-bottom:14px;display:grid;gap:12px}.pdv-card h3{color:#183a56;font-size:19px}.pdv-trend{display:grid;grid-template-columns:85px 145px minmax(40px,1fr) 48px;align-items:center;gap:8px;font-size:13px}.pdv-track{height:12px;background:#e7edf3;border-radius:8px;overflow:hidden}.pdv-track div{height:100%;background:#087f8c;border-radius:8px}.pdv-form{display:grid;grid-template-columns:2fr 1fr;gap:9px}.pdv-form textarea{grid-column:1/-1}.pdv-button{border:1px solid #cbdbe6;border-radius:8px;background:#f5f8fb;color:#183a56;padding:9px 13px;font-weight:650;cursor:pointer;min-height:40px;width:fit-content}.pdv-primary{background:#087f8c;color:white;border-color:#087f8c}.pdv-goal{border-top:1px solid #d8e2eb;padding:10px 0;display:grid;gap:7px}.pdv-goal label{display:flex;align-items:center;gap:9px}.pdv-goal input{accent-color:#087f8c}@media(max-width:600px){#view-player-development{padding:12px}.pdv-trend{grid-template-columns:65px 1fr 40px}.pdv-trend span:nth-child(2){grid-column:2/4}.pdv-track{grid-column:2}.pdv-form{grid-template-columns:1fr}.pdv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
 <div id="view-player-development" class="screen"><div class="pdv-shell"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><h2 class="page-title">Játékosfejlődési központ</h2><div class="pdv-selectors"><label>Csapat<select id="pdv-team"></select></label><label>Játékos<select id="pdv-player"></select></label></div><div id="pdv-detail"></div></div></div><script src="./player-development.js?v=1"></script>
 <dialog id="analysis-drive-dialog" style="margin:auto;width:min(720px,95vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cbdbe6;border-radius:14px;background:white;color:#183a56"><h3>Google Drive · mérkőzésvideó</h3><div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button class="back-btn" style="margin:0" id="analysis-drive-back">← Mappa</button><button class="back-btn" style="margin:0" id="analysis-drive-close">Bezárás</button></div><input id="analysis-drive-search" placeholder="Keresés a mappában" style="width:100%;padding:10px;margin-bottom:10px"><p id="analysis-drive-path"></p><p id="analysis-drive-status" role="status"></p><div id="analysis-drive-list" style="display:grid;gap:6px;margin-top:12px"></div></dialog><script src="./analysis-drive.js?v=1"></script>
-</body>
+<style>
+#vr-drawing-tools{display:none!important}
+#view-video-room.vr-drawing #vr-workspace{display:grid!important;grid-template-columns:190px minmax(0,1fr) minmax(245px,23%);gap:10px;padding:10px;min-height:0}
+#view-video-room.vr-drawing #vr-video-column{display:contents!important}
+#view-video-room.vr-drawing #vr-source-toolbar,#view-video-room.vr-drawing #vr-clock-tools,#view-video-room.vr-drawing #vr-sync-tools,#view-video-room.vr-drawing #vr-new-event-toolbar{display:none!important}
+#view-video-room.vr-drawing #vr-drawing-tools{display:flex!important;grid-column:1;grid-row:1;flex-direction:column;align-items:stretch!important;flex-wrap:nowrap!important;overflow-y:auto;min-height:0;gap:8px!important;padding:12px!important;background:var(--bg-panel);border-radius:12px}
+#view-video-room.vr-drawing #vr-drawing-tools button,#view-video-room.vr-drawing #vr-drawing-tools select{width:100%;min-height:36px;text-align:left;white-space:normal}
+#view-video-room.vr-drawing #room-tactical-moments{display:flex;flex-direction:column;align-items:stretch!important}
+#view-video-room.vr-drawing #room-video-stage{grid-column:2;grid-row:1;min-width:0;min-height:0!important;height:100%;width:100%;align-self:stretch}
+#view-video-room.vr-drawing #room-video-transform{display:flex!important;align-items:center;justify-content:center;max-width:100%;max-height:100%}
+#view-video-room.vr-drawing #match-video{max-height:calc(100dvh - 100px)!important;max-width:100%!important;width:auto;height:auto;object-fit:contain}
+#view-video-room.vr-drawing #vr-events-column{grid-column:3;grid-row:1;min-width:0;min-height:0;padding:10px!important;border-radius:12px}
+#view-video-room.vr-drawing #archive-match-timeline{display:none}
+#view-video-room.vr-drawing .vr-filter-grid{grid-template-columns:1fr!important}
+#view-video-room.vr-drawing #vr-events-column>div:first-child{font-size:13px!important}
+#view-video-room.vr-drawing #vr-drawing-toggle{background:#183a56;color:white}
+@media(max-width:1000px){#view-video-room.vr-drawing #vr-workspace{grid-template-columns:145px minmax(0,1fr) minmax(190px,24%);gap:6px;padding:6px}#view-video-room.vr-drawing #vr-drawing-tools{padding:7px!important}}
+@media(max-width:700px){#view-video-room.vr-drawing #vr-workspace{grid-template-columns:105px minmax(0,1fr);grid-template-rows:minmax(230px,55dvh) minmax(0,1fr);overflow:auto!important}#view-video-room.vr-drawing #vr-events-column{grid-column:1/-1;grid-row:2;min-height:240px}#view-video-room.vr-drawing #match-video{max-height:55dvh!important}#view-video-room.vr-drawing #vr-drawing-tools button{font-size:11px}}
+</style></body>
 </html>
