@@ -8,7 +8,7 @@ function selectEvents(events,side,num,kind,keeper,passesFilter){
  const other=side==='home'?'away':'home';
  return events.filter(e=>{
   if(!passesFilter(e,side))return false;
-  const direct=e.team===side&&same(e.playerNum,num),gk=keeper&&e.team===other&&e.group==='shot'&&same(e.defendingGk,num),assist=e.team===side&&same(e.assist,num);
+  const direct=e.team===side&&same(e.playerNum,num),gk=keeper&&e.team===other&&e.group==='shot'&&e.defendingGk!=null&&String(e.defendingGk)!==''&&same(e.defendingGk,num),assist=e.team===side&&e.assist!=null&&String(e.assist)!==''&&same(e.assist,num);
   switch(kind){
    case 'all':return direct||gk||assist;
    case 'shots':return direct&&e.group==='shot';
@@ -62,19 +62,20 @@ function render(){const root=$('ks-room-export-list');root.replaceChildren();if(
  $('ks-room-export-status').textContent=result.clips.length+' exportálható jelenet · '+Math.round(result.clips.reduce((a,c)=>a+c.end-c.start,0))+' mp'+(result.skipped.length?' · '+result.skipped.length+' nem időzíthető jelenet kihagyva':'')+(result.clips.some(c=>c.estimated)?' · Becsült videóidő is szerepel.':'');
  $('ks-room-export-run').disabled=!result.clips.length;
 }
-function open(){if(clipExportBusy)return alert('Másik export folyamatban van.');const v=$('match-video');if(!v.videoWidth||!Number.isFinite(v.duration)||v.duration<=0)return alert('Előbb töltsd be a mérkőzésvideót.');const evs=videoEventList();if(!evs.length)return alert('A szűréshez nincs jelenet.');v.pause();draft={events:evs.slice(),match:currentVideoMatch,src:v.src,user:cloudUser?.id||'local'};selected=new Set(evs.map(e=>e.id));$('ks-room-export-title').textContent=currentVideoFilter?.label||'Szűrt események exportja';$('ks-room-export-dialog').showModal();render();}
+function open(){if(clipExportBusy)return alert('Másik export folyamatban van.');const v=$('match-video');if(!v.videoWidth||!Number.isFinite(v.duration)||v.duration<=0)return alert('Előbb töltsd be a mérkőzésvideót.');const evs=videoEventList();if(!evs.length)return alert('A szűréshez nincs jelenet.');v.pause();draft={events:evs.slice(),match:currentVideoMatch,src:v.src,user:cloudUser?.id||'local',player:currentVideoFilter?.player?{...currentVideoFilter.player}:null};selected=new Set(evs.map(e=>e.id));$('ks-room-export-title').textContent=currentVideoFilter?.label||'Szűrt események exportja';$('ks-room-export-dialog').showModal();render();}
 async function run(){
  if(!draft||clipExportBusy)return;const d=draft,v=$('match-video'),status=$('ks-room-export-status');
  if(d.match!==currentVideoMatch||d.src!==v.src||d.user!==(cloudUser?.id||'local'))return alert('A mérkőzés vagy videó megváltozott. Nyisd meg újra az exportot.');
  const result=plan(d.events.filter(e=>selected.has(e.id)),d.match,v.duration,Number($('ks-room-before').value),Number($('ks-room-after').value),officialVideoTimeAtGame);
  if(!result.clips.length)return;
+ if(result.clips.some(c=>c.estimated)&&!confirm('A kijelölt jelenetek között becsült videóidőpontok is vannak. Ellenőrizted a szinkront?'))return;
  if(result.skipped.length&&!confirm(result.skipped.length+' jelenetnek nincs használható videóidőpontja. Folytatod a többi exportját?'))return;
  const captions=$('ks-room-caption').checked,merge=$('ks-room-merge').checked,stamp='stat_'+Date.now(),temp=[];let ff;clipExportBusy=true;$('ks-room-export-run').disabled=true;$('ks-room-export-controls').inert=true;$('ks-room-export-list').inert=true;$('ks-room-export-close').disabled=true;
  try{
   status.textContent='Forrásvideó előkészítése…';
   let source=roomVideoFile;if(!source){const response=await fetch(d.src);if(!response.ok)throw Error('A betöltött videó nem olvasható.');source=await response.blob();}
   ff=await clipLoadFfmpeg(status);const src=stamp+'_source.mp4';temp.push(src);await ff.writeFile(src,new Uint8Array(await source.arrayBuffer()));const parts=[];
-  for(let i=0;i<result.clips.length;i++){const c=result.clips[i],out=stamp+'_'+i+'.mp4';if(currentVideoFilter?.player)c.player=currentVideoFilter.player;temp.push(out);status.textContent='Jelenet vágása: '+(i+1)+' / '+result.clips.length;const code=await clipExportPart(ff,c,src,out,stamp+'_p'+i,captions,false);if(code!==0)throw Error('Jelenet '+(i+1)+' · FFmpeg '+code);parts.push(out);if(!merge){clipDownload(new Blob([await ff.readFile(out)],{type:'video/mp4'}),'kezistat-jelenet-'+(i+1)+'.mp4');await ff.deleteFile(out);}}
+  for(let i=0;i<result.clips.length;i++){const c=result.clips[i],out=stamp+'_'+i+'.mp4';if(d.player)c.player=d.player;temp.push(out);status.textContent='Jelenet vágása: '+(i+1)+' / '+result.clips.length;const code=await clipExportPart(ff,c,src,out,stamp+'_p'+i,captions,false);if(code!==0)throw Error('Jelenet '+(i+1)+' · FFmpeg '+code);parts.push(out);if(!merge){clipDownload(new Blob([await ff.readFile(out)],{type:'video/mp4'}),'kezistat-jelenet-'+(i+1)+'.mp4');await ff.deleteFile(out);}}
   if(merge){const out=stamp+'_merged.mp4';temp.push(out);if(parts.length===1){clipDownload(new Blob([await ff.readFile(parts[0])],{type:'video/mp4'}),'kezistat-stat-jelenetek.mp4');}else{await clipJoinMp4Parts(ff,parts,out,status);clipDownload(new Blob([await ff.readFile(out)],{type:'video/mp4'}),'kezistat-stat-jelenetek.mp4');}}
   status.textContent='Elkészült · '+result.clips.length+' jelenet. Letöltés elindítva.';
  }catch(e){status.textContent='MP4-export hiba: '+e.message;}finally{if(ff)for(const f of temp)try{await ff.deleteFile(f);}catch(e){}clipExportBusy=false;$('ks-room-export-run').disabled=false;$('ks-room-export-controls').inert=false;$('ks-room-export-list').inert=false;$('ks-room-export-close').disabled=false;}
