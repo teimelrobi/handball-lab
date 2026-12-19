@@ -3,7 +3,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const same=(a,b)=>String(a??'')===String(b??'');
-const types={all:'Összes esemény',shots:'Összes lövés',goals:'Gólok',assists:'Gólpasszok',keypass:'Kulcspasszok',won7:'Kiharcolt 7 méteresek',won2:'Kiharcolt 2 percek',steals:'Labdaszerzések',errors:'Hibák',saves:'Védések',faced:'Kapura érkező lövések'};
+const types={against:'Kapott gólok',faults:'Faultok',blocks:'Sáncok',all:'Összes esemény',shots:'Összes lövés',goals:'Gólok',assists:'Gólpasszok',keypass:'Kulcspasszok',won7:'Kiharcolt 7 méteresek',won2:'Kiharcolt 2 percek',steals:'Labdaszerzések',errors:'Hibák',saves:'Védések',faced:'Kapura érkező lövések'};
 function selectEvents(events,side,num,kind,keeper,passesFilter){
  const other=side==='home'?'away':'home';
  return events.filter(e=>{
@@ -92,7 +92,16 @@ function careerEvents(m,team,key,kind){
  if(kind==='saves')return gk&&e.result==='Védés';
  if(kind==='faced')return gk&&['Gól','Védés'].includes(e.result);
  if(kind==='against')return gk&&e.result==='Gól';
+ if(kind.startsWith('gkfrom:'))return gk&&['Gól','Védés'].includes(e.result)&&e.detailsFrom===kind.slice(7);
+ if(kind.startsWith('gkto:'))return gk&&['Gól','Védés'].includes(e.result)&&e.detailsTo===kind.slice(5);
  if(!direct)return false;
+ if(kind.startsWith('event:'))return careerEventLabel(e.group,e.result)===kind.slice(6);
+ if(kind.startsWith('attacktype:'))return (e.possessionAttackType||e.attackType)===kind.slice(11);
+ if(kind.startsWith('shotresult:'))return e.group==='shot'&&(e.result||'Nem jelölt')===kind.slice(11);
+ if(kind.startsWith('shottype:'))return e.group==='shot'&&e.shotType===kind.slice(9);
+ if(kind.startsWith('shotto:'))return e.group==='shot'&&e.detailsTo===kind.slice(7);
+ if(kind.startsWith('shotfrom:')){const z=kind.slice(9);return e.group==='shot'&&([e.detailsFrom,e.shotFinish,e.shotWing,e.shotZone,...(Array.isArray(e.shotSituation)?e.shotSituation:[])].includes(z)||(z==='Lerohanás'&&(e.attackType==='Lerohanás'||e.possessionAttackType==='Lerohanás')));}
+
  if(kind==='shots')return e.group==='shot';
  if(kind==='goals')return e.group==='shot'&&e.result==='Gól';
  if(kind==='faults')return e.group==='defense'&&e.result==='Fault';
@@ -105,10 +114,10 @@ function careerEvents(m,team,key,kind){
 function careerOpen(team,key,kind,matchId){
  const matches=(db.matches||[]).filter(m=>matchId==null||String(m.id)===String(matchId)).map(m=>careerEvents(m,team,key,kind)).filter(x=>x&&x.events.length);
  if(!matches.length)return alert('Ehhez a mutatóhoz nincs visszanézhető esemény.');
- const go=x=>{openVideoRoom(x.m.id,{kind:'player-stat',label:x.p.name+' · '+(types[kind]||kind),eventIds:x.events.map(e=>e.id),preRoll:5,player:{num:x.p.num,name:x.p.name},side:x.side},false);};
+ const go=x=>{openVideoRoom(x.m.id,{kind:'player-stat',label:x.p.name+' · '+(types[kind]||kind.replace(/^[^:]+:/,'')),eventIds:x.events.map(e=>e.id),preRoll:5,player:{num:x.p.num,name:x.p.name},side:x.side},false);};
  if(matches.length===1){go(matches[0]);return;}
  const dialog=document.createElement('dialog');dialog.style.cssText='margin:auto;width:min(620px,95vw);max-height:85vh;overflow:auto;background:white;color:#183a56;padding:20px;border-radius:12px;border:1px solid #cbdbe6';
- const h=document.createElement('h3');h.textContent=(types[kind]||kind)+' · '+matches.reduce((n,x)=>n+x.events.length,0)+' esemény';dialog.append(h);
+ const h=document.createElement('h3');h.textContent=(types[kind]||kind.replace(/^[^:]+:/,''))+' · '+matches.reduce((n,x)=>n+x.events.length,0)+' esemény';dialog.append(h);
  const info=document.createElement('p');info.textContent='Válassz mérkőzést a visszanézéshez és MP4-exporthoz.';dialog.append(info);
  for(const x of matches){const b=document.createElement('button');b.type='button';b.className='ks-stat-video-link';b.style.cssText='display:block;width:100%;margin:8px 0;padding:12px;text-align:left';b.textContent=[x.m.date,x.m.homeName+' – '+x.m.awayName,x.events.length+' esemény'].join(' · ');b.onclick=()=>{dialog.close();go(x);};dialog.append(b);}
  const close=document.createElement('button');close.textContent='Bezárás';close.onclick=()=>dialog.close();dialog.append(close);dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
@@ -121,6 +130,20 @@ function decorateCareer(team,key,rows,gk){
  if(gk){for(const [i,k] of [[2,'saves'],[3,'faced'],[4,'faced'],[5,'against']])if(kpis[i])kpis[i].replaceChildren(mk(kpis[i].textContent,k));}
  else{if(kpis[2]){const [a,b]=kpis[2].textContent.split('/');pair(kpis[2],a,b,'goals','shots');}for(const [i,k] of [[3,'shots'],[4,'assists']])if(kpis[i])kpis[i].replaceChildren(mk(kpis[i].textContent,k));}
  const head=root.querySelector('.career-player-head');if(head)head.append(mk('▶ Összes játékosesemény','all'));
+ const directKinds={'Gól':'event:Lövés · Gól','Gólpassz':'assists','Kulcspassz':'event:Támadás · Kulcspassz','Kiharcolt 7m':'event:Támadás · Kiharcolt 7m','Kiharcolt 2 perc':'event:Támadás · Kiharcolt 2 perc','Megnyert 1:1':'event:Támadás · Megnyert 1:1','Fault':'faults','Sánc':'blocks','Labdaszerzés':'steals','Kiharcolt belemenés':'event:Védekezés · Kiharcolt belemenés','Okozott 7m':'event:Védekezés · Okozott 7m','Összes támadási hiba':'errors','2 perc':'event:Büntetés · 2 perc','Sárga lap':'event:Büntetés · Sárga lap','Piros lap':'event:Büntetés · Piros lap'};
+ function clickable(node,kind,label){if(!kind||node.dataset.ksVideo)return;node.dataset.ksVideo='1';node.classList.add('ks-stat-video-card');node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label',label+' · videójelenetek');node.title=label+' · videójelenetek';const go=()=>careerOpen(team,key,kind);node.onclick=e=>{e.stopPropagation();go();};node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};}
+ for(const card of root.querySelectorAll('.career-stat-card')){
+ const title=card.querySelector('h3')?.textContent.trim()||'';
+ for(const item of card.querySelectorAll('.career-mini')){const label=item.querySelector('span')?.textContent.trim();if(!label)continue;let kind;
+ if(title==='Támadástípusok')kind='attacktype:'+label;
+ else if(title==='Lövések eredménye')kind='shotresult:'+label;
+ else if(title==='Lövés módja')kind='shottype:'+label;
+ else if(title.startsWith('Védési statisztika lövéshely'))kind='gkfrom:'+label;
+ else if(title==='Összes rögzített esemény'||title==='Saját mezőnyesemények')kind='event:'+label;
+ else kind=directKinds[label];
+ clickable(item,kind,label);}
+ for(const node of card.querySelectorAll('[data-ks-shotfrom],[data-ks-shotto],[data-ks-gkto]')){const kind=node.hasAttribute('data-ks-shotfrom')?'shotfrom:'+node.dataset.ksShotfrom:node.hasAttribute('data-ks-shotto')?'shotto:'+node.dataset.ksShotto:'gkto:'+node.dataset.ksGkto;clickable(node,kind,kind.split(':').slice(1).join(':'));}
+ }
  const tables=[...root.querySelectorAll('.career-stat-card table.stats-table')];const table=tables.find(t=>t.querySelector('thead th')?.textContent==='Dátum'&&t.querySelectorAll('tbody tr').length===rows.length);
  if(!table)return;
  [...table.querySelectorAll('tbody tr')].forEach((tr,i)=>{const r=rows[i],c=tr.cells;if(!r||!c[3])return;
