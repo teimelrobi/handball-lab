@@ -935,7 +935,7 @@
             </div>
 
             <div id="running-projects-panel" style="display:none;width:min(100%,980px);max-height:58vh;overflow:auto;padding:16px;border:1px solid var(--border-color);border-radius:12px;background:var(--modal-bg);margin-bottom:16px"><h3 style="margin:0 0 12px;color:var(--green-accent)">Futó projektek</h3><div id="running-projects-list"></div><button class="back-btn" onclick="document.getElementById('running-projects-panel').style.display='none'">Bezárás</button></div>
-            <div class="ks-section-title"><h2>Edzői eszközök</h2><small>Válassz modult a munkához</small></div><div class="menu-grid"><div class="menu-card ks-stat" onclick="kezistatOpenMatchCenter()"><i class="fas fa-th-large"></i><h3>Mérkőzésközpont</h3><p>Statisztika, videók és jegyzetek mérkőzésenként</p></div><div class="menu-card" onclick="showRunningProjects()"><i class="fas fa-folder-open"></i><h3>Futó projektek</h3><p>Félbehagyott mérkőzések folytatása vagy törlése</p></div>
+            <div class="ks-section-title"><h2>Edzői eszközök</h2><small>Válassz modult a munkához</small></div><div class="menu-grid"><div class="menu-card ks-tactics" onclick="KSFigure.report(false)"><i class="fas fa-chart-bar"></i><h3>Figurák eredményessége</h3><p>Playbook és mérkőzésstatisztika</p></div><div class="menu-card ks-stat" onclick="kezistatOpenMatchCenter()"><i class="fas fa-th-large"></i><h3>Mérkőzésközpont</h3><p>Statisztika, videók és jegyzetek mérkőzésenként</p></div><div class="menu-card" onclick="showRunningProjects()"><i class="fas fa-folder-open"></i><h3>Futó projektek</h3><p>Félbehagyott mérkőzések folytatása vagy törlése</p></div>
                 <div class="menu-card" onclick="startSetup(false)">
                     <i class="fas fa-play-circle"></i>
                     <h3>Új mérkőzés (Élő)</h3>
@@ -1482,7 +1482,7 @@ KOVÁCS DÁVID MÁTÉ
                 <button class="stat-tab-btn home-tab" id="tab-btn-home" onclick="switchStatTab('home')">Saját Csapat</button>
                 <button class="stat-tab-btn away-tab" id="tab-btn-away" onclick="switchStatTab('away')">Ellenfél</button>
                 <button class="stat-tab-btn lineup-tab" id="tab-btn-lineup" onclick="switchStatTab('lineup')">Párok &amp; sorok</button>
-                <button class="stat-tab-btn" onclick="openPlayerWaveFromStat()" title="Játékos 5 perces teljesítménygörbéje">📈 Játékos hullámzása</button>
+                <button class="stat-tab-btn" onclick="KSFigure.report(true)">Figurák</button><button class="stat-tab-btn" onclick="openPlayerWaveFromStat()" title="Játékos 5 perces teljesítménygörbéje">📈 Játékos hullámzása</button>
             </div>
             <div>
                 <button class="btn-close-stat" style="background:var(--green-accent); color:#000; border:none; margin-right:10px;" onclick="printStatDashboard()"><i class="fas fa-print"></i> PDF / Nyomtatás</button>
@@ -1806,7 +1806,7 @@ KOVÁCS DÁVID MÁTÉ
             </div>
             <div class="u-actions"><button class="u-btn-action active" onclick="changeActionGroup('shot', this)"><i class="fas fa-bullseye"></i> Lövés</button><button class="u-btn-action" onclick="changeActionGroup('attack', this)"><i class="fas fa-bolt"></i> Támadás +</button><button class="u-btn-action" onclick="changeActionGroup('error', this)">Hiba</button><button class="u-btn-action" onclick="changeActionGroup('defense', this)">Védekezés</button><button class="u-btn-action" onclick="changeActionGroup('penalty', this)">Büntetés</button></div>
 
-            <div class="attack-type-panel" id="attack-type-panel">
+            <div id="ks-figure-panel" hidden style="padding:10px;border:1px solid var(--border-color);border-radius:8px;margin:6px 0;background:var(--bg-card)"><label for="ks-figure">Playbook figura (opcionális)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="ks-figure" style="flex:1;min-width:120px;padding:8px"></select><select id="ks-variant" aria-label="Változat" style="flex:1;min-width:110px;padding:8px"></select></div><small id="ks-figure-status"></small></div><div class="attack-type-panel" id="attack-type-panel">
                 <div class="attack-type-head"><div class="attack-type-title"><i class="fas fa-route"></i> Támadástípus <span style="color:var(--red-accent);">*</span></div><div class="attack-type-hint" id="attack-type-hint">A támadás első eseményénél válaszd ki; utána továbböröklődik.</div></div>
                 <div class="attack-type-buttons" id="attack-type-buttons">
                     <button class="attack-type-btn" onclick="selectAttackType(this, 'Pozíciós támadás')">Pozíciós támadás</button>
@@ -5236,7 +5236,7 @@ function renderCareerTeamStats(teamName) {
             populateModalHeader(roster, '?', `${document.getElementById('timer-text').innerText} · ${currentPeriod}. Félidő`);
             const assistSelect = document.getElementById('assist-select'); assistSelect.innerHTML = '<option value="">Nincs gólpassz</option>'; roster.forEach(p => { if(p.name.trim() !== "" && p.onCourt) assistSelect.innerHTML += `<option value="${p.num}">#${p.num} ${p.name}</option>`; }); 
             const gkContainer = document.getElementById('gk-buttons-container'); gkContainer.innerHTML = ''; const oppRoster = activeTeamSide==='home'?activeMatch.awayRoster:activeMatch.homeRoster; let targetGk = null; oppRoster.forEach(p => { if(p.isGk && p.name.trim() !== "") { if(p.onCourt) targetGk = p.num; gkContainer.innerHTML += `<button class="gk-btn" id="gk-btn-${p.num}" onclick="selectDefendingGk(this, '${p.num}')">${p.name}</button>`; } }); if(!targetGk) { const fallback = oppRoster.find(p => p.isGk && p.name.trim() !== ""); if(fallback) targetGk = fallback.num; } if(targetGk) selectDefendingGk(document.getElementById(`gk-btn-${targetGk}`), targetGk); else gkContainer.innerHTML = '<div style="font-size:11px; color:var(--text-muted);">Nincs kapus</div>'; 
-            resetSelections(true); switchModalTabSilently('shot'); setAttackTypePanelVisibility(); applyAttackTypeSuggestion(activeTeamSide); applyDefenseSystemSuggestion(); updatePlayerPositionHint(); document.getElementById('btn-save-event').innerText = "Kész · mentés"; document.getElementById('unified-modal-overlay').style.display = 'flex'; syncLiveShotWizard(); 
+            resetSelections(true); switchModalTabSilently('shot'); setAttackTypePanelVisibility(); applyAttackTypeSuggestion(activeTeamSide); applyDefenseSystemSuggestion(); updatePlayerPositionHint(); document.getElementById('btn-save-event').innerText = "Kész · mentés"; document.getElementById('unified-modal-overlay').style.display = 'flex'; window.KSFigure?.open(); syncLiveShotWizard(); 
         }
 
         function populateModalHeader(roster, selectedNum, timeText) {
@@ -5271,6 +5271,7 @@ function renderCareerTeamStats(teamName) {
 
         function isAttackTypeGroup(group) { return ['shot','attack','error'].includes(group); }
         function setAttackTypePanelVisibility() {
+            window.KSFigure?.visibility();
             const panel = document.getElementById('attack-type-panel');
             if(panel) panel.style.display = isAttackTypeGroup(activeActionGroup) ? 'block' : 'none';
         }
@@ -5409,7 +5410,7 @@ function renderCareerTeamStats(teamName) {
             populateModalHeader(roster, activePlayer.num, `${document.getElementById('timer-text').innerText} · ${currentPeriod}. Félidő`);
             const assistSelect = document.getElementById('assist-select'); assistSelect.innerHTML = '<option value="">Nincs gólpassz</option>'; roster.forEach(p => { if(p.num !== activePlayer.num && p.name.trim() !== "" && (isVideoAnalysis || p.onCourt)) assistSelect.innerHTML += `<option value="${p.num}">#${p.num}${isVideoAnalysis && side !== videoOwnTeamSide() ? '' : ' ' + p.name}</option>`; }); 
             const gkContainer = document.getElementById('gk-buttons-container'); gkContainer.innerHTML = ''; const oppRoster = side === 'home' ? activeMatch.awayRoster : activeMatch.homeRoster; let targetGk = null; oppRoster.forEach(p => { if(p.isGk && p.name.trim() !== "") { if(p.onCourt) targetGk = p.num; gkContainer.innerHTML += `<button class="gk-btn" id="gk-btn-${p.num}" onclick="selectDefendingGk(this, '${p.num}')">${p.name}</button>`; } }); if(!targetGk) { const fallback = oppRoster.find(p => p.isGk && p.name.trim() !== ""); if(fallback) targetGk = fallback.num; } if(targetGk) selectDefendingGk(document.getElementById(`gk-btn-${targetGk}`), targetGk); else gkContainer.innerHTML = '<div style="font-size:11px; color:var(--text-muted);">Nincs kapus</div>'; 
-            resetSelections(true); switchModalTabSilently('shot'); setAttackTypePanelVisibility(); applyAttackTypeSuggestion(side); applyDefenseSystemSuggestion(); updatePlayerPositionHint(); document.getElementById('btn-save-event').innerText = "Kész · mentés"; document.getElementById('unified-modal-overlay').style.display = 'flex'; 
+            resetSelections(true); switchModalTabSilently('shot'); setAttackTypePanelVisibility(); applyAttackTypeSuggestion(side); applyDefenseSystemSuggestion(); updatePlayerPositionHint(); document.getElementById('btn-save-event').innerText = "Kész · mentés"; document.getElementById('unified-modal-overlay').style.display = 'flex'; window.KSFigure?.open(); 
         }
 
         function editEvent(id) {
@@ -5437,7 +5438,7 @@ function renderCareerTeamStats(teamName) {
             if(selDefendingGk) { const gkBtn = document.getElementById(`gk-btn-${selDefendingGk}`); if(gkBtn) gkBtn.classList.add('selected'); }
             document.getElementById('assist-panel').style.display = (selResult === 'Gól') ? 'block' : 'none';
             setShotAutoResultLabel(selResult === 'Fölé' ? 'Automatikus eredmény: Fölé' : (selResult === 'Mellé' ? 'Automatikus eredmény: Mellé' : ''));
-            checkReady(); document.getElementById('btn-save-event').innerText = "Módosítás mentése"; document.getElementById('unified-modal-overlay').style.display = 'flex';
+            checkReady(); document.getElementById('btn-save-event').innerText = "Módosítás mentése"; document.getElementById('unified-modal-overlay').style.display = 'flex'; window.KSFigure?.open();
         }
 
         function pauseVideoForTagging() {
@@ -5655,7 +5656,7 @@ function renderCareerTeamStats(teamName) {
                 const ev = globalEvents.find(e => e.id === editingEventId);
                 if (ev) { 
                     ev.playerNum = activePlayer.num; ev.playerName = activePlayer.name; ev.isGk = activePlayer.isGk; ev.playerPosition = activePlayer.position || (activePlayer.isGk ? 'Kapus' : ''); 
-                    ev.group = activeActionGroup; ev.action = actionText; ev.result = resultText; 
+                    ev.group = activeActionGroup; ev.action = actionText; ev.result = resultText; ev.playbookFigure = window.KSFigure?.selected() || null; 
                     ev.detailsFrom = selFrom; ev.detailsTo = selTo; ev.shotZone = activeActionGroup==='shot'?(selShotZone||''):''; ev.shotWing = activeActionGroup==='shot'?(selShotWing||''):''; ev.shotFinish = activeActionGroup==='shot'?(selShotFinish||(selShotSituation.includes('Indítás')?'Indítás':selAttackType==='Lerohanás'?'Lerohanás':'')):''; ev.shotSituation = activeActionGroup==='shot'?[...selShotSituation]:[]; ev.shotType = activeActionGroup === 'shot' ? (selType || '') : ''; ev.assist = assistVal; 
                     ev.defendingGk = activeActionGroup === 'shot' ? selDefendingGk : ""; 
                     const oldPossessionId = ev.possessionId; ev.attackType = isAttackTypeGroup(activeActionGroup) ? selAttackType : ''; ev.defenseSide = defenseSideFor(activeActionGroup, activeTeamSide); ev.defenseSystem = selDefenseSystem;
@@ -5669,7 +5670,7 @@ function renderCareerTeamStats(teamName) {
                 editingEventId = null;
             } else {
                 const eventId = 'ev_' + Date.now(); const newEvent = { id: eventId, time: currentActionTime, seconds: currentActionSeconds, period: currentActionPeriod, videoTime: typeof currentActionVideoTime === 'number' ? currentActionVideoTime : null, team: activeTeamSide, playerNum: activePlayer.num, playerName: activePlayer.name, isGk: activePlayer.isGk, playerPosition: activePlayer.position || (activePlayer.isGk ? 'Kapus' : ''), group: activeActionGroup, action: actionText, result: resultText, detailsFrom: selFrom, detailsTo: selTo, shotZone:activeActionGroup==='shot'?(selShotZone||''):'', shotWing:activeActionGroup==='shot'?(selShotWing||''):'', shotFinish:activeActionGroup==='shot'?(selShotFinish||(selShotSituation.includes('Indítás')?'Indítás':selAttackType==='Lerohanás'?'Lerohanás':'')):'', shotSituation:activeActionGroup==='shot'?[...selShotSituation]:[], shotType: activeActionGroup === 'shot' ? (selType || '') : '', assist: assistVal, defendingGk: activeActionGroup === 'shot' ? selDefendingGk : "", attackType: isAttackTypeGroup(activeActionGroup) ? selAttackType : '', defenseSide: defenseSideFor(activeActionGroup, activeTeamSide), defenseSystem: selDefenseSystem, homeCourt: activeMatch.homeRoster.filter(p=>p.onCourt).map(p=>p.num.toString()), awayCourt: activeMatch.awayRoster.filter(p=>p.onCourt).map(p=>p.num.toString()) };
-                if(selSimpleAction === '2 perc') { const penaltyAbs=lineupAbsOverride===null?eventAbsoluteSeconds(currentActionPeriod,currentActionSeconds):lineupAbsOverride; activePlayer.penaltyEnd = currentActionSeconds + 120; activePlayer.penaltyEndAbs = penaltyAbs + 120; if(!(isVideoAnalysis && activeTeamSide==='away')) { activePlayer.onCourt = false; pendingSubstitution[activeTeamSide] = null; recordLineupSnapshot(`2 perc ${activeTeamSide}`,penaltyAbs); syncRosterPlayTimesFromLineup(penaltyAbs); } if(isVideoAnalysis)renderAnalysisRosters();else renderRosterUI(`roster-${activeTeamSide}`, activeTeamSide === 'home' ? activeMatch.homeRoster : activeMatch.awayRoster, `${activeTeamSide}-num`, activeTeamSide); } globalEvents.unshift(newEvent); 
+                if(selSimpleAction === '2 perc') { const penaltyAbs=lineupAbsOverride===null?eventAbsoluteSeconds(currentActionPeriod,currentActionSeconds):lineupAbsOverride; activePlayer.penaltyEnd = currentActionSeconds + 120; activePlayer.penaltyEndAbs = penaltyAbs + 120; if(!(isVideoAnalysis && activeTeamSide==='away')) { activePlayer.onCourt = false; pendingSubstitution[activeTeamSide] = null; recordLineupSnapshot(`2 perc ${activeTeamSide}`,penaltyAbs); syncRosterPlayTimesFromLineup(penaltyAbs); } if(isVideoAnalysis)renderAnalysisRosters();else renderRosterUI(`roster-${activeTeamSide}`, activeTeamSide === 'home' ? activeMatch.homeRoster : activeMatch.awayRoster, `${activeTeamSide}-num`, activeTeamSide); } newEvent.playbookFigure = window.KSFigure?.selected() || null; globalEvents.unshift(newEvent); 
                 globalEvents.sort((a,b) => (b.period - a.period) || (b.seconds - a.seconds));
             }
             recalculateDerivedEventData(globalEvents);
@@ -8877,5 +8878,8 @@ window.addEventListener('message',async e=>{
 <script src="./match-center.js?v=1"></script>
 <link rel="stylesheet" href="./telestrator.css?v=1">
 <script src="./telestrator.js?v=1"></script>
+<style>#ks-figure-panel[hidden]{display:none!important}#ks-figure-panel select,#ks-figure-report select{background:#f8fafc;color:#20364a;border:1px solid #cbdbe6;border-radius:8px;max-width:100%;min-height:38px}#ks-figure-report{margin:auto;width:min(1100px,96vw);max-height:90dvh;overflow:auto;background:#fff;color:#20364a;border:1px solid #d8e2eb;border-radius:16px;padding:20px}#ks-figure-report::backdrop{background:#183a5685}.ks-figure-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:15px 0}.ks-figure-filters select{padding:7px}.ks-figure-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}.ks-figure-table :is(td,th){padding:10px;text-align:left;border-bottom:1px solid #d8e2eb}.ks-figure-table th{background:#e7f4f4;color:#183a56}#ks-figure-results{overflow:auto}#ks-figure-results p{margin:8px 0;font-size:13px}</style>
+<dialog id="ks-figure-report"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="ks-figure-report-title"></h2><button class="back-btn" style="margin:0" onclick="document.getElementById('ks-figure-report').close()">Bezárás</button></div><div class="ks-figure-filters"><select id="ks-figure-team" aria-label="Csapat"></select><select id="ks-figure-defense" aria-label="Védekezés"><option value="">Minden védekezés</option><option>6:0</option><option>5:1</option><option>Egyéb</option><option>Nem jelölt</option></select><select id="ks-figure-strength" aria-label="Létszám"><option value="">Minden létszámhelyzet</option><option value="even">Azonos létszám</option><option value="advantage">Emberelőny</option><option value="disadvantage">Emberhátrány</option></select><select id="ks-figure-period" aria-label="Félidő"><option value="">Teljes mérkőzés</option><option value="1">1. félidő</option><option value="2">2. félidő</option></select><label><input id="ks-figure-variants" type="checkbox"> Változatonként</label></div><div id="ks-figure-results"></div><p style="font-size:12px;color:#53697d;margin-top:14px">Hatékonyság = gól / jelölt, lezárt támadás. A befejező játékosoknál gól / befejezés látható, nem közös játékidő.</p></dialog>
+<script src="./playbook-stat.js?v=1"></script>
 </body>
 </html>
