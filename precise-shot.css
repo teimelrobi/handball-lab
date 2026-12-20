@@ -28,3 +28,6 @@
 #tab-shot .shot-pitch-wrap{flex-direction:column;justify-content:flex-start;align-items:stretch!important}
 #tab-shot .shot-pitch-wrap .ks-precise-editor,#tab-shot .ks-precise-legacy{width:100%;box-sizing:border-box}
 #tab-shot .ks-precise-legacy .shot-pitch{margin:8px auto 0}
+
+button.ks-precise-statline{display:block;width:100%;text-align:left;background:transparent;color:#0b7181;border:0;border-bottom:1px solid #e4edf0;cursor:pointer;font:inherit;font-size:12px;padding:4px 0}
+button.ks-precise-statline:hover{background:#e5f4f4}
