@@ -85,23 +85,23 @@ function init(){
  const bar=$('vr-new-event-toolbar');if(bar){const b=el('button','btn-arch-action','Lövések pontosítása');b.type='button';b.onclick=()=>openReview();bar.append(b);}
 }
 let dlg=null,review=null;
-function closeReview(){if(dlg?.open)dlg.close();}
+function closeReview(){if(dlg){const old=dlg;dlg=null;review=null;if(old.open)old.close();old.remove();}}
 function openReview(id){
  const match=currentVideoMatch;if(!match||match.locked)return alert('A mérkőzés zárolt. A pontosításhoz először oldd fel az archívumban.');
  const events=(id==null?videoEventList():match.events||[]).filter(e=>e.group==='shot'&&(id==null||e.id===id)).slice().sort((a,b)=>a.period-b.period||a.seconds-b.seconds);
  if(!events.length)return alert('Nincs lövés a kiválasztott események között.');
- closeReview();review={match,events,index:0,owner:cloudUser?.id||'local'};
- dlg=el('dialog','ks-precise-dialog');dlg.addEventListener('close',()=>{dlg.remove();dlg=null;review=null;},{once:true});document.body.append(dlg);drawReview();dlg.showModal();
+ window.KSStatVideo?.queueStop(true);closeReview();review={match,events,index:0,owner:cloudUser?.id||'local'};
+ dlg=el('dialog','ks-precise-dialog');const ownDialog=dlg;dlg.addEventListener('close',()=>{ownDialog.remove();if(dlg===ownDialog){dlg=null;review=null;}},{once:true});document.body.append(dlg);drawReview();dlg.show();
 }
 function drawReview(){
- const r=review,e=r.events[r.index];if(!r||!e)return;
+ const r=review,e=r?.events[r.index];if(!r||!e)return;
  dlg.replaceChildren();const data=normalized(e),h=el('h3','','Lövés pontosítása · '+(r.index+1)+' / '+r.events.length);
  const sub=el('p','','#'+e.playerNum+' '+(e.playerName||'')+' · '+e.period+'. félidő '+e.time+' · '+e.result+' · '+(e.shotZone||e.detailsFrom||''));
  const progress=el('small','ks-precise-muted',r.events.filter(x=>valid(x.shotPoint)).length+' / '+r.events.length+' pontos hely rögzítve');
  const host=el('div','ks-precise-editor');editor(host,data,()=>{});
  const bar=el('div','ks-precise-controls');
  const button=(label,fn)=>{const b=el('button','btn-arch-action',label);b.type='button';b.onclick=fn;return b;};
- function jump(){const v=$('match-video');if(!v?.getAttribute('src')||v.readyState<1){alert('Előbb töltsd be a videót a Videószobában.');return;}playVideoEventById(e.id);v.pause();const t=typeof e.videoTime==='number'?e.videoTime:null;if(t!==null&&Number.isFinite(t))v.currentTime=Math.max(0,Math.min(v.duration||t,t));}
+ function jump(quiet=false){const v=$('match-video');if(!v?.getAttribute('src')||v.readyState<1){if(!quiet)alert('Előbb töltsd be a videót a Videószobában.');return;}const direct=typeof e.videoTime==='number'&&Number.isFinite(e.videoTime)?e.videoTime:null;const abs=eventAbsoluteSeconds(e.period,Number(e.seconds)||0);const mapped=officialVideoTimeAtGame(abs,e.period,r.match);const t=direct??mapped;if(t==null||!Number.isFinite(t)){if(!quiet)alert('Nincs mentett vagy szinkronizált videóidőpont ehhez a lövéshez.');return;}v.pause();v.currentTime=Math.max(0,Math.min(v.duration||t,t));}
  function save(next){
   if(currentVideoMatch!==r.match||r.match.locked||r.owner!==(cloudUser?.id||'local'))return alert('A mérkőzés vagy a fiók megváltozott.');
   const actual=(r.match.events||[]).find(x=>x.id===e.id);if(!actual)return alert('Az esemény már nem található.');
@@ -110,8 +110,8 @@ function drawReview(){
  }
  const prev=button('← Előző',()=>{if(r.index>0){r.index--;drawReview();}});prev.disabled=r.index===0;
  const next=button('Kihagyás / következő →',()=>{if(r.index+1<r.events.length){r.index++;drawReview();}else closeReview();});
- bar.append(button('Ugrás a videón',jump),prev,next,button('Mentés',()=>save(false)),button('Mentés és következő',()=>save(true)),button('Bezárás',closeReview));
- dlg.append(h,sub,progress,host,bar,el('small','ks-precise-muted','Csak a pontos koordináta, kezdőpont és technika változik. A korábbi lövészóna, eredmény, időpont és egyéb statisztika megmarad.'));
+ bar.append(button('Ugrás a videón',()=>jump()),prev,next,button('Mentés',()=>save(false)),button('Mentés és következő',()=>save(true)),button('Bezárás',closeReview));
+ dlg.append(h,sub,progress,host,bar,el('small','ks-precise-muted','Csak a pontos koordináta, kezdőpont és technika változik. A korábbi lövészóna, eredmény, időpont és egyéb statisztika megmarad.'));jump(true);
 }
 function statPanel(host,events){
  if(!host)return;host.querySelector(':scope > .ks-precise-stats')?.remove();
