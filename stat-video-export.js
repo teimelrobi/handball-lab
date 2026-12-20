@@ -130,7 +130,7 @@ function queuePanel(){
 }
 function queueText(message){
  if(!queue)return;queuePanel().hidden=false;const item=queue.items[queue.index];
- $('ks-career-playlist-title').textContent='Összes lejátszása · '+(queue.index+1)+' / '+queue.items.length+' · '+(item?.e.playerName||item?.x.p.name||'')+' · '+(item?.e.result||item?.e.action||'');
+ $('ks-career-playlist-title').textContent='Összes lejátszása · '+(queue.index+1)+' / '+queue.items.length+' · '+(item?.e.playerName||item?.x.p?.name||'')+' · '+(item?.e.result||item?.e.action||'');
  $('ks-career-playlist-message').textContent=message+(queue.skipped?' · Kihagyott jelenet: '+queue.skipped:'');
  $('ks-career-playlist-prev').disabled=queue.loading||queue.index===0;
  $('ks-career-playlist-next').disabled=queue.loading||queue.index>=queue.items.length-1;
@@ -145,7 +145,7 @@ function queueStop(pause=false){
 function queueFail(message){
  if(!queue)return;clearTimeout(loadTimer);queue.loading=false;queue.failed=true;queue.running=false;queue.clip=null;video().pause();queueText(message+' · Újrapróbálás vagy következő jelenet/mérkőzés.');
 }
-function queueFilter(x){return {kind:'player-stat',careerPlaylist:true,label:queue.label,eventIds:x.events.map(e=>e.id),preRoll:5,player:{num:x.p.num,name:x.p.name},side:x.side};}
+function queueFilter(x){return {kind:'player-stat',careerPlaylist:true,label:queue.label,eventIds:x.events.map(e=>e.id),preRoll:5,player:x.p?{num:x.p.num,name:x.p.name}:null,side:x.side};}
 function queueOpen(force=false){
  if(!queue||queue.user!==(cloudUser?.id||'local'))return queueStop(true);
  const item=queue.items[queue.index];if(!item)return queueStop(true);
@@ -181,13 +181,16 @@ video().addEventListener('ended',()=>{if(queue&&queue.running&&!queue.loading&&q
 
 function careerOpen(team,key,kind,matchId){
  const matches=(db.matches||[]).filter(m=>matchId==null||String(m.id)===String(matchId)).map(m=>careerEvents(m,team,key,kind)).filter(x=>x&&x.events.length);
+ return openEventMatches(matches,types[kind]||kind.replace(/^[^:]+:/,''));
+}
+function openEventMatches(matches,label){
  if(!matches.length)return alert('Ehhez a mutatóhoz nincs visszanézhető esemény.');
- const go=x=>{openVideoRoom(x.m.id,{kind:'player-stat',label:x.p.name+' · '+(types[kind]||kind.replace(/^[^:]+:/,'')),eventIds:x.events.map(e=>e.id),preRoll:5,player:{num:x.p.num,name:x.p.name},side:x.side},false);};
+ const go=x=>{openVideoRoom(x.m.id,{kind:'player-stat',label:(x.p?.name?x.p.name+' · ':'')+label,eventIds:x.events.map(e=>e.id),preRoll:5,player:x.p?{num:x.p.num,name:x.p.name}:null,side:x.side},false);};
  if(matches.length===1){go(matches[0]);return;}
  const dialog=document.createElement('dialog');dialog.style.cssText='margin:auto;width:min(620px,95vw);max-height:85vh;overflow:auto;background:white;color:#183a56;padding:20px;border-radius:12px;border:1px solid #cbdbe6';
- const h=document.createElement('h3');h.textContent=(types[kind]||kind.replace(/^[^:]+:/,''))+' · '+matches.reduce((n,x)=>n+x.events.length,0)+' esemény';dialog.append(h);
+ const h=document.createElement('h3');h.textContent=label+' · '+matches.reduce((n,x)=>n+x.events.length,0)+' esemény';dialog.append(h);
  const info=document.createElement('p');info.textContent='Válassz egy mérkőzést, vagy játszd le az összes jelenetet sorrendben.';dialog.append(info);
- const all=document.createElement('button');all.type='button';all.className='btn-stat-main';all.style.cssText='display:block;width:100%;margin:12px 0;padding:14px';all.textContent='▶ Összes lejátszása · '+matches.reduce((n,x)=>n+x.events.length,0)+' jelenet';all.onclick=()=>{dialog.close();queueStart(matches,matches[0].p.name+' · '+(types[kind]||kind.replace(/^[^:]+:/,'')));};dialog.append(all);
+ const all=document.createElement('button');all.type='button';all.className='btn-stat-main';all.style.cssText='display:block;width:100%;margin:12px 0;padding:14px';all.textContent='▶ Összes lejátszása · '+matches.reduce((n,x)=>n+x.events.length,0)+' jelenet';all.onclick=()=>{dialog.close();queueStart(matches,(matches[0].p?.name?matches[0].p.name+' · ':'')+label);};dialog.append(all);
  for(const x of matches){const b=document.createElement('button');b.type='button';b.className='ks-stat-video-link';b.style.cssText='display:block;width:100%;margin:8px 0;padding:12px;text-align:left';b.textContent=[x.m.date,x.m.homeName+' – '+x.m.awayName,x.events.length+' esemény'].join(' · ');b.onclick=()=>{dialog.close();go(x);};dialog.append(b);}
  const close=document.createElement('button');close.textContent='Bezárás';close.onclick=()=>dialog.close();dialog.append(close);dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
 }
@@ -220,5 +223,5 @@ function decorateCareer(team,key,rows,gk){
  else{pair(c[3],r.goals,r.shots,'goals','shots',r.matchId,' ('+(r.shots?Math.round(100*r.goals/r.shots):0)+'%)');for(const [j,k] of [[4,'assists'],[5,'faults'],[6,'blocks'],[7,'steals'],[8,'errors']])c[j].replaceChildren(mk(c[j].textContent,k,r.matchId));}
  });
 }
-window.KSStatVideo={decorate,decorateCareer,open,selectEvents,plan,queueStop,queueJump,queueFail};
+window.KSStatVideo={decorate,decorateCareer,open,selectEvents,plan,queueStop,queueJump,queueFail,openEventMatches};
 })();

@@ -2602,6 +2602,7 @@ KOVÁCS DÁVID MÁTÉ
 
         // --- NAVIGÁCIÓ ---
         function showScreen(screenId) {
+            if(screenId!=='view-video-room')window.KSPreciseShot?.closeReview();
             window.KSArchiveList?.closeMenu();
             if(screenId!=='view-video-room')window.KSStatVideo?.queueStop(true);
             if(screenId!=='view-shot-lab')window.kezistatCloseShotLab?.();
@@ -3313,6 +3314,7 @@ function renderCareerTeamStats(teamName) {
                     careerStrengthDetails(btn.dataset.strengthChoice);
                 });
             });
+            window.KSPreciseShot?.career(teamName,null,false);
         }
 
         function buildCareerPlayerData(teamName, playerKey) {
@@ -3532,7 +3534,7 @@ function renderCareerTeamStats(teamName) {
                         '<div class="career-stat-card full"><h3>Meccsenkénti bontás</h3><table class="stats-table"><thead><tr><th>Dátum</th><th>Ellenfél</th><th>Játékidő</th><th>Védés/lövés</th><th>Védési %</th><th>Kapott gól</th><th>+/-</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
                     '</div>';
                 const insight=document.createElement('div');insight.className='career-stat-card full';insight.innerHTML='<details class="career-fold"><summary>Tendenciák és összefüggések · játékos</summary>'+careerInsightsHTML(d.matchRows,'player')+'</details>';root.querySelector('.career-stat-grid').appendChild(insight);
-                root.insertAdjacentHTML('beforeend',careerPlayerWaveHTML(teamName,playerKey));renderCareerWaveChart(); window.KSStatVideo?.decorateCareer(teamName,playerKey,sortedRows,meta.isGk);
+                root.insertAdjacentHTML('beforeend',careerPlayerWaveHTML(teamName,playerKey));renderCareerWaveChart(); window.KSStatVideo?.decorateCareer(teamName,playerKey,sortedRows,meta.isGk);window.KSPreciseShot?.career(teamName,playerKey,meta.isGk);
                 return;
             }
             root.innerHTML=header+
@@ -3560,7 +3562,7 @@ function renderCareerTeamStats(teamName) {
             const insight=document.createElement('div');insight.className='career-stat-card full';
             insight.innerHTML='<details class="career-fold"><summary>Tendenciák és összefüggések · játékos</summary>'+careerInsightsHTML(d.matchRows,'player')+'</details>';
             root.querySelector('.career-stat-grid').appendChild(insight);
-                root.insertAdjacentHTML('beforeend',careerPlayerWaveHTML(teamName,playerKey));renderCareerWaveChart(); window.KSStatVideo?.decorateCareer(teamName,playerKey,sortedRows,meta.isGk);
+                root.insertAdjacentHTML('beforeend',careerPlayerWaveHTML(teamName,playerKey));renderCareerWaveChart(); window.KSStatVideo?.decorateCareer(teamName,playerKey,sortedRows,meta.isGk);window.KSPreciseShot?.career(teamName,playerKey,meta.isGk);
         }
 
         const RUNNING_PROJECTS_KEY='handball_running_projects_v1';
@@ -5436,6 +5438,7 @@ function renderCareerTeamStats(teamName) {
         function editEvent(id) {
             if(activeMatch?.locked) return alert('Lezárt mérkőzés eseményei nem módosíthatók.');
             const ev = globalEvents.find(e => e.id === id); if(!ev || ev.group === 'timeout') return;
+            window.KSPreciseShot?.reset(ev);
             
             pauseVideoForTagging();
 
@@ -5502,6 +5505,7 @@ function renderCareerTeamStats(teamName) {
             hint.innerText='Hely: '+place+' · Befejezés: '+finish+(extras.length?' · '+extras.join(' + '):'');
         }
         function selectShotZone(el,position,range) {
+            window.KSPreciseShot?.clearPoint();
             document.querySelectorAll('.shot-zone.selected,.shot-wing-btn.selected').forEach(e=>e.classList.remove('selected'));
             el.classList.add('selected');
             selShotZone=position+' · '+range;selShotWing=null;
@@ -5513,6 +5517,7 @@ function renderCareerTeamStats(teamName) {
             updateShotZoneDescription();checkReady();
         }
         function selectShotWing(el,value) {
+            window.KSPreciseShot?.clearPoint();
             document.querySelectorAll('.shot-zone.selected,.shot-wing-btn.selected').forEach(e=>e.classList.remove('selected'));
             el.classList.add('selected');
             selShotZone=null;selShotWing=value;
@@ -5583,6 +5588,7 @@ function renderCareerTeamStats(teamName) {
         function selectSimpleAction(el, val) { document.querySelectorAll('.simple-btn').forEach(e => e.classList.remove('selected')); el.classList.add('selected'); selSimpleAction = val; checkReady(); }
         function selectDefendingGk(el, val) { document.querySelectorAll('.gk-btn').forEach(e => e.classList.remove('selected')); if(el) el.classList.add('selected'); selDefendingGk = val; }
         function resetSelections(resetAttackType=false) {
+            window.KSPreciseShot?.reset();
             selFrom=selTo=selResult=selType=selSimpleAction=null;
             selShotZone=null;selShotWing=null;selShotFinish=null;selShotSituation=[];
             if(resetAttackType) {
@@ -5678,7 +5684,8 @@ function renderCareerTeamStats(teamName) {
                     ev.playerNum = activePlayer.num; ev.playerName = activePlayer.name; ev.isGk = activePlayer.isGk; ev.playerPosition = activePlayer.position || (activePlayer.isGk ? 'Kapus' : ''); 
                     ev.group = activeActionGroup; ev.action = actionText; ev.result = resultText; ev.playbookFigure = window.KSFigure?.selected() || null; 
                     ev.detailsFrom = selFrom; ev.detailsTo = selTo; ev.shotZone = activeActionGroup==='shot'?(selShotZone||''):''; ev.shotWing = activeActionGroup==='shot'?(selShotWing||''):''; ev.shotFinish = activeActionGroup==='shot'?(selShotFinish||(selShotSituation.includes('Indítás')?'Indítás':selAttackType==='Lerohanás'?'Lerohanás':'')):''; ev.shotSituation = activeActionGroup==='shot'?[...selShotSituation]:[]; ev.shotType = activeActionGroup === 'shot' ? (selType || '') : ''; ev.assist = assistVal; 
-                    ev.defendingGk = activeActionGroup === 'shot' ? selDefendingGk : ""; 
+                    ev.defendingGk = activeActionGroup === 'shot' ? selDefendingGk : "";
+                    if(window.KSPreciseShot)Object.assign(ev,activeActionGroup==='shot'?KSPreciseShot.payload():{shotPoint:null,shotStartPoint:null,shotTechnique:''}); 
                     const oldPossessionId = ev.possessionId; ev.attackType = isAttackTypeGroup(activeActionGroup) ? selAttackType : ''; ev.defenseSide = defenseSideFor(activeActionGroup, activeTeamSide); ev.defenseSystem = selDefenseSystem;
                     if(oldPossessionId && ev.attackType) globalEvents.forEach(x => { if(x.possessionId === oldPossessionId && x.team === ev.team && isPossessionOffenseEvent(x)) x.attackType = ev.attackType; });
                     
@@ -5690,6 +5697,7 @@ function renderCareerTeamStats(teamName) {
                 editingEventId = null;
             } else {
                 const eventId = 'ev_' + Date.now(); const newEvent = { id: eventId, time: currentActionTime, seconds: currentActionSeconds, period: currentActionPeriod, videoTime: typeof currentActionVideoTime === 'number' ? currentActionVideoTime : null, team: activeTeamSide, playerNum: activePlayer.num, playerName: activePlayer.name, isGk: activePlayer.isGk, playerPosition: activePlayer.position || (activePlayer.isGk ? 'Kapus' : ''), group: activeActionGroup, action: actionText, result: resultText, detailsFrom: selFrom, detailsTo: selTo, shotZone:activeActionGroup==='shot'?(selShotZone||''):'', shotWing:activeActionGroup==='shot'?(selShotWing||''):'', shotFinish:activeActionGroup==='shot'?(selShotFinish||(selShotSituation.includes('Indítás')?'Indítás':selAttackType==='Lerohanás'?'Lerohanás':'')):'', shotSituation:activeActionGroup==='shot'?[...selShotSituation]:[], shotType: activeActionGroup === 'shot' ? (selType || '') : '', assist: assistVal, defendingGk: activeActionGroup === 'shot' ? selDefendingGk : "", attackType: isAttackTypeGroup(activeActionGroup) ? selAttackType : '', defenseSide: defenseSideFor(activeActionGroup, activeTeamSide), defenseSystem: selDefenseSystem, homeCourt: activeMatch.homeRoster.filter(p=>p.onCourt).map(p=>p.num.toString()), awayCourt: activeMatch.awayRoster.filter(p=>p.onCourt).map(p=>p.num.toString()) };
+                if(activeActionGroup==='shot'&&window.KSPreciseShot)Object.assign(newEvent,KSPreciseShot.payload());
                 if(selSimpleAction === '2 perc') { const penaltyAbs=lineupAbsOverride===null?eventAbsoluteSeconds(currentActionPeriod,currentActionSeconds):lineupAbsOverride; activePlayer.penaltyEnd = currentActionSeconds + 120; activePlayer.penaltyEndAbs = penaltyAbs + 120; if(!(isVideoAnalysis && activeTeamSide==='away')) { activePlayer.onCourt = false; pendingSubstitution[activeTeamSide] = null; recordLineupSnapshot(`2 perc ${activeTeamSide}`,penaltyAbs); syncRosterPlayTimesFromLineup(penaltyAbs); } if(isVideoAnalysis)renderAnalysisRosters();else renderRosterUI(`roster-${activeTeamSide}`, activeTeamSide === 'home' ? activeMatch.homeRoster : activeMatch.awayRoster, `${activeTeamSide}-num`, activeTeamSide); } newEvent.playbookFigure = window.KSFigure?.selected() || null; globalEvents.unshift(newEvent); 
                 globalEvents.sort((a,b) => (b.period - a.period) || (b.seconds - a.seconds));
             }
@@ -6272,7 +6280,7 @@ function renderCareerTeamStats(teamName) {
             updateZone('zs-atl', courtStats['Átlövés'], false); updateZone('zs-bet', courtStats['Betörés'], false); updateZone('zs-7m', courtStats['7 méteres'], false); updateZone('zs-ind', courtStats['Indítás'], false); updateZone('zs-ler', courtStats['Lerohanás'], false); updateZone('zs-ures', courtStats['Üres kapu'], false);
             updateZone('gs-bf', goalStats['Bal felső'], goalIsGoalie); updateZone('gs-kf', goalStats['Közép felső'], goalIsGoalie); updateZone('gs-jf', goalStats['Jobb felső'], goalIsGoalie); updateZone('gs-bfm', goalStats['Bal félmagas'], goalIsGoalie); updateZone('gs-k', goalStats['Közép'], goalIsGoalie); updateZone('gs-jfm', goalStats['Jobb félmagas'], goalIsGoalie); updateZone('gs-ba', goalStats['Bal alsó'], goalIsGoalie); updateZone('gs-ka', goalStats['Közép alsó'], goalIsGoalie); updateZone('gs-ja', goalStats['Jobb alsó'], goalIsGoalie);
             renderPlayerMatchWave(side);
-            window.KSStatVideo?.decorate(side);
+            window.KSStatVideo?.decorate(side);window.KSPreciseShot?.matchStats(side);
         }
 
         function setLineupSide(side) {
@@ -6672,6 +6680,7 @@ function renderCareerTeamStats(teamName) {
             }catch(e){if(status)status.textContent='Drive-hiba: '+e.message;}
         }
 function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
+            window.KSPreciseShot?.closeReview();
             if(!filterSpec?.careerPlaylist)window.KSStatVideo?.queueStop(true);
             const activeScreen = document.querySelector('.screen.active');
             videoRoomReturnScreen = activeScreen ? activeScreen.id : 'view-archive';
@@ -6942,7 +6951,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
                 const directTag=typeof e.videoTime==='number'?'<span title="Közvetlen videó-időpont mentve" style="color:#9b59b6; font-size:10px; margin-left:5px;"><i class="fas fa-link"></i></span>':'';
                 if(e.group === 'timeout') { container.innerHTML += `<div class="video-event-card${currentCls}"><div style="flex:1; cursor:pointer;" onclick="playVideoEventById('${e.id}')"><i class="fas fa-clock" style="color:#f1c40f; margin-right:5px;"></i> <strong>${e.team === 'home' ? currentVideoMatch.homeName : currentVideoMatch.awayName} IDŐKÉRÉS</strong>${directTag}<span style="color:var(--text-muted); font-size:12px; margin-left:10px;">${e.time}</span></div><div><button class="btn-delete-event" onclick="deleteEvent('${e.id}')" title="Törlés"><i class="fas fa-trash"></i></button></div></div>`; return; }
                 const gkTag = e.isGk ? '<span style="color:var(--gk-accent); font-size:10px; margin-left:5px;">(K)</span>' : ''; const shotLabel=e.shotZone||e.shotWing||e.detailsFrom; const shotFinish=e.shotFinish||(e.shotZone?'':e.detailsFrom); const shotExtras=Array.isArray(e.shotSituation)?e.shotSituation:[]; const detailsText = shotLabel ? `(${shotLabel}${shotFinish&&shotFinish!==shotLabel?' · '+shotFinish:''}${shotExtras.length?' · '+shotExtras.join(' + '):''} ➔ ${e.detailsTo||'Sánc'})` : ''; const attackTypeBadge = attackTypeBadgeHTML(e); const defenseSystemBadge = defenseSystemBadgeHTML(e); const strengthBadge = strengthBadgeHTML(e);
-                container.innerHTML += `<div class="video-event-card ${e.team}-event${currentCls}"><div style="flex:1; cursor:pointer;" onclick="playVideoEventById('${e.id}')"><span style="color:var(--text-muted); font-size:12px; margin-right:10px;">${e.period}.F ${e.time}</span><strong>#${e.playerNum} ${e.playerName}${gkTag}</strong>${directTag}${strengthBadge}${attackTypeBadge}${defenseSystemBadge}<br><span style="font-size:11px; color:var(--text-muted);">${e.action} ${detailsText}</span></div><div style="display:flex; align-items:center; gap:10px;"><strong style="font-size:14px;">${e.result}</strong><button class="btn-edit-event" onclick="editEvent('${e.id}')" title="Szerkesztés"><i class="fas fa-pen"></i></button><button class="btn-delete-event" onclick="deleteEvent('${e.id}')" title="Törlés"><i class="fas fa-trash"></i></button></div></div>`;
+                container.innerHTML += `<div class="video-event-card ${e.team}-event${currentCls}"><div style="flex:1; cursor:pointer;" onclick="playVideoEventById('${e.id}')"><span style="color:var(--text-muted); font-size:12px; margin-right:10px;">${e.period}.F ${e.time}</span><strong>#${e.playerNum} ${e.playerName}${gkTag}</strong>${directTag}${strengthBadge}${attackTypeBadge}${defenseSystemBadge}<br><span style="font-size:11px; color:var(--text-muted);">${e.action} ${detailsText}</span></div><div style="display:flex; align-items:center; gap:10px;"><strong style="font-size:14px;">${e.result}</strong>${e.group==='shot'?`<button type="button" class="btn-edit-event" onclick="KSPreciseShot.openReview('${e.id}')" title="Lövés pontosítása"><i class="fas fa-crosshairs"></i></button>`:''}<button class="btn-edit-event" onclick="editEvent('${e.id}')" title="Szerkesztés"><i class="fas fa-pen"></i></button><button class="btn-delete-event" onclick="deleteEvent('${e.id}')" title="Törlés"><i class="fas fa-trash"></i></button></div></div>`;
             });
             updateVideoFilterBar();
         }
@@ -8951,6 +8960,7 @@ window.addEventListener('message',async e=>{
 </div>
 <link rel="stylesheet" href="./match-center.css?v=1">
     <link rel="stylesheet" href="./archive-list.css?v=2">
+    <link rel="stylesheet" href="./precise-shot.css?v=1">
 <script src="./match-center.js?v=1"></script>
     <script src="./archive-list.js?v=3"></script>
 <link rel="stylesheet" href="./telestrator.css?v=1">
@@ -8980,7 +8990,8 @@ window.addEventListener('message',async e=>{
 @media(max-width:1000px){#view-video-room.vr-drawing #vr-workspace{grid-template-columns:145px minmax(0,1fr) minmax(190px,24%);gap:6px;padding:6px}#view-video-room.vr-drawing #vr-drawing-tools{padding:7px!important}}
 @media(max-width:700px){#view-video-room.vr-drawing #vr-workspace{grid-template-columns:105px minmax(0,1fr);grid-template-rows:minmax(230px,55dvh) minmax(0,1fr);overflow:auto!important}#view-video-room.vr-drawing #vr-events-column{grid-column:1/-1;grid-row:2;min-height:240px}#view-video-room.vr-drawing #match-video{max-height:55dvh!important}#view-video-room.vr-drawing #vr-drawing-tools button{font-size:11px}}
 </style><style>.ks-stat-video-link{border:0;background:#e6f4f4;color:#075d67;border-radius:5px;padding:3px 6px;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.ks-stat-video-link:hover{background:#087f8c;color:white}.ks-stat-video-all{font-size:11px}#ks-room-export-dialog{margin:auto;width:min(760px,95vw);max-height:88dvh;overflow:auto;background:white;color:#183a56;padding:20px;border:1px solid #cbdbe6;border-radius:15px}#ks-room-export-dialog::backdrop{background:#183a5685}#ks-room-export-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:15px 0}#ks-room-export-controls label{font-size:13px;display:flex;gap:6px;align-items:center}#ks-room-export-controls select{padding:7px;background:#f8fafc;color:#183a56;border:1px solid #cbdbe6;border-radius:6px}#ks-room-export-list{max-height:40dvh;overflow:auto;border:1px solid #d8e2eb;border-radius:8px}.ks-room-export-row{display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid #d8e2eb;font-size:13px}.ks-room-export-row input{accent-color:#087f8c}#ks-room-export-status{font-size:13px;line-height:1.5;margin:12px 0}</style>
-<dialog id="ks-room-export-dialog"><h2 id="ks-room-export-title">Jelenetek exportálása</h2><div id="ks-room-export-controls"><label>Esemény előtt <select id="ks-room-before"><option value="3">3 mp</option><option value="5" selected>5 mp</option><option value="8">8 mp</option><option value="10">10 mp</option><option value="15">15 mp</option></select></label><label>Esemény után <select id="ks-room-after"><option value="2">2 mp</option><option value="3" selected>3 mp</option><option value="5">5 mp</option><option value="8">8 mp</option></select></label><label><input id="ks-room-merge" type="checkbox" checked> Egybefűzött MP4</label><label><input id="ks-room-caption" type="checkbox" checked> Név és esemény felirata</label><button type="button" class="btn-arch-action" id="ks-room-all">Összes kijelölése</button><button type="button" class="btn-arch-action" id="ks-room-none">Kijelölés törlése</button></div><div id="ks-room-export-list"></div><p id="ks-room-export-status" role="status"></p><p style="font-size:12px;color:#53697d;margin:8px 0">A feldolgozás a böngészőben történik. A forrásvideó változatlan. A játékórából számolt időpontok becsültek; export előtt ellenőrizd a jeleneteket.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-stat-main" id="ks-room-export-run">MP4 letöltése</button><button type="button" class="btn-arch-action" id="ks-room-export-close">Bezárás</button></div></dialog><script src="./stat-video-export.js?v=5"></script>
+<dialog id="ks-room-export-dialog"><h2 id="ks-room-export-title">Jelenetek exportálása</h2><div id="ks-room-export-controls"><label>Esemény előtt <select id="ks-room-before"><option value="3">3 mp</option><option value="5" selected>5 mp</option><option value="8">8 mp</option><option value="10">10 mp</option><option value="15">15 mp</option></select></label><label>Esemény után <select id="ks-room-after"><option value="2">2 mp</option><option value="3" selected>3 mp</option><option value="5">5 mp</option><option value="8">8 mp</option></select></label><label><input id="ks-room-merge" type="checkbox" checked> Egybefűzött MP4</label><label><input id="ks-room-caption" type="checkbox" checked> Név és esemény felirata</label><button type="button" class="btn-arch-action" id="ks-room-all">Összes kijelölése</button><button type="button" class="btn-arch-action" id="ks-room-none">Kijelölés törlése</button></div><div id="ks-room-export-list"></div><p id="ks-room-export-status" role="status"></p><p style="font-size:12px;color:#53697d;margin:8px 0">A feldolgozás a böngészőben történik. A forrásvideó változatlan. A játékórából számolt időpontok becsültek; export előtt ellenőrizd a jeleneteket.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-stat-main" id="ks-room-export-run">MP4 letöltése</button><button type="button" class="btn-arch-action" id="ks-room-export-close">Bezárás</button></div></dialog><script src="./stat-video-export.js?v=6"></script>
+    <script src="./precise-shot.js?v=1"></script>
 <style>.ks-stat-video-card{cursor:pointer;outline-offset:2px}.ks-stat-video-card:hover,.ks-stat-video-card:focus-visible{outline:2px solid #087f8c;filter:brightness(.97)}.career-mini.ks-stat-video-card b{text-decoration:underline;color:#087f8c}.career-mini.ks-stat-video-card b::after{content:" ▶";font-size:10px}</style>
 </body>
 </html>
