@@ -32,7 +32,7 @@ async function archiveLink(m,archived){
 // A random per-page media URL, mapped to an authenticated Drive file only in memory.
 const streams=new Map(), slots=new Map();let registrationPromise,refreshPromise;
 function forget(k){const url=slots.get(k);slots.delete(k);if(url&&!Array.from(slots.values()).includes(url))streams.delete(url.split('/').pop());}
-function bindSlot(k,url){forget(k);slots.set(k,url);}
+function bindSlot(k,url){if(slots.get(k)===url)return;forget(k);slots.set(k,url);}
 function streamSource(url){const id=String(url||'').split('/').pop(),d=streams.get(id);return d&&d.user===user()?d.source:null;}
 async function registerStream(){
  if(!navigator.serviceWorker||!window.isSecureContext)throw Error('Az online lejátszás HTTPS-t és támogatott böngészőt igényel.');
@@ -54,7 +54,7 @@ navigator.serviceWorker?.addEventListener('message',async event=>{
   if(!d||d.user!==user()||!cloudUser)throw Error('No source');
   if(event.data.refresh&&isDriveAuthorized()){if(!refreshPromise){driveAccessToken=null;driveTokenExpiresAt=0;}}
   if(!isDriveAuthorized()){if(!refreshPromise)refreshPromise=clipEnsureDriveAccess().finally(()=>refreshPromise=null);if(!await refreshPromise)throw Error('Drive sign-in required');}
-  if(d.user!==user()||streams.get(event.data.id)!==d)throw Error('Source changed');
+  if(d.user!==user()||!cloudUser||streams.get(event.data.id)!==d)throw Error('Source changed');
   port.postMessage({token:driveAccessToken,expires:driveTokenExpiresAt,fileId:d.source.id,size:d.size,mime:d.mime});
  }catch(e){port.postMessage(null);}finally{port.close();}
 });
@@ -72,13 +72,13 @@ function setMedia(k,url,source){
  const v=$(k==='live'?'live-video-player':'match-video');
  v.pause();v.onerror=null;
  if(k==='live'){loadLiveVideo({target:{files:[]}},source,url);}
- else{if(roomVideoObjectUrl)URL.revokeObjectURL(roomVideoObjectUrl);roomVideoObjectUrl=null;roomVideoFile=null;v.onloadedmetadata=()=>{initializeVideoSliders(v);seekTimelineFilterStart(v,true);if(currentVideoFilter?.eventIds?.length){const first=videoEventList()[0];if(first)playVideoEventById(first.id);}};v.src=url;v.load();}
+ else{if(roomVideoObjectUrl)URL.revokeObjectURL(roomVideoObjectUrl);roomVideoObjectUrl=null;roomVideoFile=null;v.onloadedmetadata=()=>{initializeVideoSliders(v);seekTimelineFilterStart(v,true);if(currentVideoFilter?.eventIds?.length){const first=videoEventList()[0];if(first){try{playVideoEventById(first.id);}catch(e){console.warn('Jelenetugrás',e);}}}};v.src=url;v.load();}
  bindSlot(k,url);
  v.onerror=()=>{if(v.src!==url)return;output(k).textContent='Online lejátszási hiba ('+(v.error?.code||'?')+'). Próbáld a Mentett Drive-videó gombot, vagy a Teljes letöltést.';};
 }
 async function downloadSource(url,out){const source=streamSource(url);if(!source)return null;return clipDownloadDriveFileById(source.id,source.name,out);}
 function carryRoom(url){if(streamSource(url))bindSlot('room',url);}
-function clearStreams(){streams.clear();slots.clear();}
+function clearStreams(){for(const k of ['live','room']){const v=$(k==='live'?'live-video-player':'match-video');if(v&&streamSource(v.src)){v.pause();v.removeAttribute('src');v.load();}}streams.clear();slots.clear();}
 
 const button=(text,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn-arch-action';b.textContent=text;b.onclick=fn;return b;};
 function releaseLive(){forget('live');if(liveUrl?.startsWith('blob:'))URL.revokeObjectURL(liveUrl);liveUrl='';}
