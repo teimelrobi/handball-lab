@@ -139,28 +139,86 @@ function drawReview(){
  bar.append(button('Ugrás a videón',()=>jump()),prev,next,button('Mentés',()=>save(false)),button('Mentés és következő',()=>save(true)),button('Bezárás',closeReview));
  dlg.append(h,sub,filter,progress,finishRow,host,bar,el('small','ks-precise-muted','A pontos koordináta, kezdőpont és technika menthető; a befejezés csak külön választással módosul. Az eredmény, játékos és időpont változatlan.'));jump(true);
 }
-function statPanel(host,events,play){
+// Mutually exclusive shot areas, based on the recorded release point (not player position).
+const sectorNames=['Bal szélső terület','Bal félterület','Közép','Jobb félterület','Jobb szélső terület'];
+function sector(p){const a=Math.atan2(p.x,p.y)*180/Math.PI;return sectorNames[a<-55?0:a<-20?1:a<=20?2:a<=55?3:4];}
+function distanceBand(p){const d=Math.hypot(p.x,p.y);return d<6?'6 m alatt':d<9?'6–9 m':d<=11?'9–11 m':'11 m felett';}
+function areaStats(events){
+ const all=events.filter(e=>e.group==='shot'),field=all.filter(e=>!isSeven(e)),known=field.filter(e=>valid(e.shotPoint)),sevens=all.filter(isSeven);
+ const sectors=new Map(),zones=new Map(),bins=new Map();
+ function add(map,key,init,e){let row=map.get(key);if(!row){row={...init,events:[],goals:0,onTarget:0};map.set(key,row);}row.events.push(e);if(e.result==='Gól')row.goals++;if(['Gól','Védés'].includes(e.result))row.onTarget++;}
+ for(const e of known){
+  const p=e.shotPoint,name=sector(p),range=distanceBand(p),x=Math.min(8,Math.floor(p.x/2)*2),y=Math.min(18,Math.floor(p.y/2)*2);
+  add(sectors,name,{name},e);add(zones,name+' · '+range,{name:name+' · '+range},e);add(bins,x+','+y,{x,y},e);
+ }
+ const sorted=map=>[...map.values()].sort((a,b)=>b.events.length-a.events.length||(a.name||'').localeCompare(b.name||'','hu'));
+ return {all,field,known,sevens,missing:field.filter(e=>!valid(e.shotPoint)),sectors:sorted(sectors),zones:sorted(zones),bins:sorted(bins)};
+}
+function statPanel(host,events,play,matchGroups=[],scope='all'){
  if(!host)return;host.querySelector(':scope > .ks-precise-stats')?.remove();
- const all=events.filter(e=>e.group==='shot'),known=all.filter(e=>valid(e.shotPoint)),techCount=all.filter(e=>techniques.includes(e.shotTechnique)).length;
- const panel=el('section','ks-precise-stats');panel.append(el('h3','','Pontos lövéselemzés'),el('p','ks-precise-muted',known.length+' / '+all.length+' lövés pontos helye ismert · '+techCount+' technika megadva'));
- const layout=el('div','ks-precise-statlayout'),svg=pitch(),side=el('div','ks-precise-statdetails');
- // Count grid: shaded 1m x 1m cells and individual shot markers.
- const bins=new Map();for(const e of known){const x=Math.min(9,Math.floor(e.shotPoint.x)),y=Math.min(19,Math.floor(e.shotPoint.y)),k=x+','+y;const b=bins.get(k)||{x,y,n:0};b.n++;bins.set(k,b);}
- const max=Math.max(1,...Array.from(bins.values()).map(b=>b.n));
- for(const b of bins.values())svg.append(svgNode('rect',{x:b.x,y:b.y,width:1,height:1,fill:'#db8a34',opacity:.12+.40*b.n/max}));
- for(const e of known){const circle=svgNode('circle',{cx:e.shotPoint.x,cy:e.shotPoint.y,r:'.17',fill:e.result==='Gól'?'#168043':'#b83746',stroke:'#fff','stroke-width':'.04'});const title=svgNode('title',{});title.textContent=(e.playerName||'')+' · '+e.result+' · '+metrics(e.shotPoint,e.shotStartPoint).distance+' m';circle.append(title);if(play){circle.style.cursor='pointer';circle.setAttribute('tabindex','0');circle.setAttribute('role','button');circle.setAttribute('aria-label',title.textContent);circle.addEventListener('click',()=>play([e],'Pontos lövés'));circle.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();play([e],'Pontos lövés');}});}svg.append(circle);}
+ const scoped=scope==='all'?events:(matchGroups[Number(scope)]?.events||[]),data=areaStats(scoped);
+ const {all,field,known,sevens,missing}=data,techCount=all.filter(e=>techniques.includes(e.shotTechnique)).length;
+ const panel=el('section','ks-precise-stats');panel.append(el('h3','','Pontos lövéselemzés'));
+ if(matchGroups.length){
+  const row=el('label','ks-precise-techrow','Mérkőzés'),select=el('select','ks-precise-technique');
+  const opt=el('option','','Összes mérkőzés');opt.value='all';select.append(opt);
+  matchGroups.forEach((g,i)=>{const a=areaStats(g.events),opt=el('option','',[g.m.date,g.m.homeName+' – '+g.m.awayName,a.known.length+'/'+a.field.length+' pontos'].join(' · '));opt.value=String(i);select.append(opt);});
+  select.value=scope;select.onchange=()=>statPanel(host,events,play,matchGroups,select.value);row.append(select);panel.append(row);
+ }
+ const coverage=el('div','ks-area-coverage'),pct=field.length?Math.round(100*known.length/field.length):0;
+ coverage.append(el('strong','',known.length+' / '+field.length+' mezőnylövés pontos helye ismert ('+pct+'%)'));
+ const track=el('div','ks-area-track'),fill=el('div','ks-area-fill');fill.style.width=pct+'%';track.append(fill);coverage.append(track,el('small','ks-precise-muted',all.length+' összes lövés · '+sevens.length+' hetes külön kezelve · '+missing.length+' hiányzó mezőnypont · '+techCount+' technika megadva'));
+ if(missing.length)coverage.append(el('p','ks-area-warning','A területi rangsor csak a pontosított mezőnylövéseket mutatja, nem a teljes lövésállományt.'));
+ panel.append(coverage);
+ if(matchGroups.length){
+  const details=el('details','ks-area-matches'),summary=el('summary','','Mérkőzésenkénti pontosítási állapot');details.open=scope==='all';details.append(summary);
+  const table=el('table','ks-area-table'),head=el('tr');for(const t of ['Mérkőzés','Pontos / mezőny','Hiányzik','7 m'])head.append(el('th','',t));const thead=el('thead');thead.append(head);table.append(thead);const body=el('tbody');
+  matchGroups.forEach((g,i)=>{const a=areaStats(g.events),tr=el('tr'),cell=el('td'),btn=el('button','ks-area-match-link',[g.m.date,g.m.homeName+' – '+g.m.awayName].join(' · '));btn.type='button';btn.onclick=()=>statPanel(host,events,play,matchGroups,String(i));cell.append(btn);tr.append(cell,el('td','',a.known.length+' / '+a.field.length),el('td','',String(a.missing.length)),el('td','',String(a.sevens.length)));body.append(tr);});table.append(body);details.append(table);panel.append(details);
+ }
+ const layout=el('div','ks-precise-statlayout'),map=el('div','ks-area-map'),svg=pitch(),side=el('div','ks-precise-statdetails');
+ map.append(el('h4','','Lövési gyakoriság · 2 × 2 m'),svg);
+ const max=Math.max(1,...data.bins.map(b=>b.events.length));
+ function bindSvg(node,rows,label){if(!play)return;node.style.cursor='pointer';node.setAttribute('tabindex','0');node.setAttribute('role','button');node.setAttribute('aria-label',label);node.addEventListener('click',()=>play(rows,label));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play(rows,label);}});}
+ for(const b of data.bins){
+  const n=b.events.length,g=svgNode('g',{}),label=n+' lövés · '+b.goals+' gól · 2 × 2 m terület';
+  const rect=svgNode('rect',{x:b.x,y:b.y,width:2,height:2,fill:'#c65f15',opacity:.23+.7*n/max,stroke:'#fff','stroke-width':'.035'});
+  const t=svgNode('text',{x:b.x+1,y:b.y+1.12,'font-size':'.65','font-weight':'800','text-anchor':'middle',fill:n/max>.62?'#fff':'#512a13','pointer-events':'none'});t.textContent=String(n);
+  const title=svgNode('title',{});title.textContent=label;g.append(rect,t,title);bindSvg(g,b.events,label);svg.append(g);
+ }
+ const dots=svgNode('g',{});dots.style.display='none';
+ for(const e of known){const c=svgNode('circle',{cx:e.shotPoint.x,cy:e.shotPoint.y,r:'.16',fill:e.result==='Gól'?'#168043':'#b83746',stroke:'#fff','stroke-width':'.045'});const label=(e.playerName||'Lövés')+' · '+e.result;const t=svgNode('title',{});t.textContent=label;c.append(t);bindSvg(c,[e],label);dots.append(c);}svg.append(dots);
+ const points=el('label','ks-precise-techrow'),check=el('input');check.type='checkbox';check.onchange=()=>dots.style.display=check.checked?'':'none';points.append(check,el('span','','Egyedi lövéspontok megjelenítése'));
+ map.append(points,el('small','ks-precise-muted','Sötétebb mező = több lövés. A szám a lövések darabszáma. Kattints a mezőre a jelenetekhez.'));
+ if(!known.length)map.append(el('p','ks-area-warning','Még nincs pontosított mezőnylövés ebben a kiválasztásban.'));
+ function ranking(title,rows){
+  const section=el('div','ks-area-ranking');section.append(el('h4','',title));
+  if(!rows.length)section.append(el('p','ks-precise-muted','Nincs pontos helyadat.'));
+  for(const [i,r] of rows.entries()){
+   const n=r.events.length,share=Math.round(100*n/known.length),eff=Math.round(100*r.goals/n);
+   const item=el(play?'button':'div','ks-area-rank');if(play){item.type='button';item.onclick=()=>play(r.events,r.name);}
+   const head=el('div','ks-area-rank-head');head.append(el('strong','',(i+1)+'. '+r.name),el('b','',n+' lövés'));
+   const bar=el('div','ks-area-track'),f=el('div','ks-area-fill');f.style.width=share+'%';bar.append(f);
+   item.append(head,bar,el('small','ks-precise-muted',share+'% a pontosított mezőnylövésekből · '+r.goals+'/'+n+' gól ('+eff+'%) · '+r.onTarget+' kaput eltaláló'));section.append(item);
+  }side.append(section);
+ }
+ ranking('Leggyakoribb lövési területek',data.sectors);
+ ranking('Terület és távolság együtt',data.zones);
  const ms=known.map(e=>metrics(e.shotPoint,e.shotStartPoint)),avg=k=>ms.length?(ms.reduce((a,m)=>a+m[k],0)/ms.length).toFixed(1):'—';
- side.append(el('p','','Átlagos távolság: '+avg('distance')+(ms.length?' m':'')),el('p','','Átlagos oldalirányú szög: '+avg('angle')+(ms.length?'°':'')),el('p','','Átlagos kapunyílás: '+avg('goalOpening')+(ms.length?'°':'')));
- function group(title,labels,key){side.append(el('h4','',title));for(const label of labels){const list=all.filter(e=>key(e)===label),g=list.filter(e=>e.result==='Gól').length;const row=el(list.length&&play?'button':'div','ks-precise-statline',label+' · '+g+'/'+list.length+(list.length?' ('+Math.round(100*g/list.length)+'%)':''));if(list.length&&play){row.type='button';row.onclick=()=>play(list,title+' · '+label);}side.append(row);}}
- group('Lövési távolság',['6 m alatt','6–9 m','9–11 m','11 m felett','Nincs megadva'],e=>{const d=metrics(e.shotPoint,e.shotStartPoint)?.distance;return d==null?'Nincs megadva':d<6?'6 m alatt':d<9?'6–9 m':d<=11?'9–11 m':'11 m felett';});
- group('Technika',[...techniques,'Nincs megadva'],e=>techniques.includes(e.shotTechnique)?e.shotTechnique:'Nincs megadva');
+ const detail=el('details','ks-area-matches');detail.append(el('summary','','További lövési mutatók'));
+ detail.append(el('p','','Átlagos távolság: '+avg('distance')+(ms.length?' m':'')),el('p','','Átlagos oldalirányú szög: '+avg('angle')+(ms.length?'°':'')),el('p','','Átlagos kapunyílás: '+avg('goalOpening')+(ms.length?'°':'')));
+ function group(title,labels,key,source=field){detail.append(el('h4','',title));for(const label of labels){const list=source.filter(e=>key(e)===label),g=list.filter(e=>e.result==='Gól').length;const row=el(list.length&&play?'button':'div','ks-precise-statline',label+' · '+g+'/'+list.length+(list.length?' ('+Math.round(100*g/list.length)+'%)':''));if(list.length&&play){row.type='button';row.onclick=()=>play(list,title+' · '+label);}detail.append(row);}}
+ group('Lövési távolság a kapu közepétől',['6 m alatt','6–9 m','9–11 m','11 m felett','Nincs megadva'],e=>valid(e.shotPoint)?distanceBand(e.shotPoint):'Nincs megadva');
+ group('Technika (hetessel együtt)',[...techniques,'Nincs megadva'],e=>techniques.includes(e.shotTechnique)?e.shotTechnique:'Nincs megadva',all);
  group('Mozgásirány',['Befelé','Kifelé','Középen át','Egyenes','Oldalirányú','Helyben','Nincs megadva'],e=>metrics(e.shotPoint,e.shotStartPoint)?.direction||'Nincs megadva');
- layout.append(svg,side);panel.append(layout,el('small','ks-precise-muted','Zöld pont: gól · piros pont: egyéb lövés. A hőtérkép csak a pontosított lövéseket tartalmazza.'));host.append(panel);
+ layout.append(map,side);panel.append(layout,detail,el('small','ks-precise-muted','A szektorok a kapuközéptől számított oldalirányú szög alapján képződnek (20° és 55° határokkal), nem játékosposztok. A kaput eltaláló lövés itt gól vagy védés. A hetesek és ismeretlen pontok nem kerülnek a területi rangsorba.'));host.append(panel);
 }
 function career(team,key,gk){
- const events=[],links=new Map();for(const m of db.matches||[]){const side=careerTeamSide(m,team);if(!side)continue;const p=key?careerMatchPlayer(m,side,key):null;if(key&&!p)continue;
- for(const e of m.events||[]){if(e.group!=='shot')continue;if(gk){if(e.team!==side&&String(e.defendingGk||'')===String(p.num)&&['Gól','Védés'].includes(e.result)){events.push(e);links.set(e,{m,p,side});}}else if(e.team===side&&(!key||careerNorm(e.playerName)===key||(!e.playerName&&String(e.playerNum)===String(p.num)))){events.push(e);links.set(e,{m,p,side});}}
- }statPanel($('career-stat-content'),events,(selected,label)=>{const grouped=new Map();for(const e of selected){const l=links.get(e);if(!l)continue;const x=grouped.get(l.m.id)||{...l,events:[]};x.events.push(e);grouped.set(l.m.id,x);}window.KSStatVideo?.openEventMatches([...grouped.values()],label);});
+ const events=[],links=new Map(),matchGroups=[];for(const m of db.matches||[]){const side=careerTeamSide(m,team);if(!side)continue;const p=key?careerMatchPlayer(m,side,key):null;if(key&&!p)continue;
+ const group={m,p,side,events:[]};
+ for(const e of m.events||[]){if(e.group!=='shot')continue;if(gk){if(e.team!==side&&String(e.defendingGk||'')===String(p.num)&&['Gól','Védés'].includes(e.result)){events.push(e);group.events.push(e);links.set(e,{m,p,side});}}else if(e.team===side&&(!key||careerNorm(e.playerName)===key||(!e.playerName&&String(e.playerNum)===String(p.num)))){events.push(e);group.events.push(e);links.set(e,{m,p,side});}}
+ matchGroups.push(group);
+ }matchGroups.sort((a,b)=>String(b.m.date||'').localeCompare(String(a.m.date||'')));
+ statPanel($('career-stat-content'),events,(selected,label)=>{const grouped=new Map();for(const e of selected){const l=links.get(e);if(!l)continue;const x=grouped.get(l.m.id)||{...l,events:[]};x.events.push(e);grouped.set(l.m.id,x);}window.KSStatVideo?.openEventMatches([...grouped.values()],label);},matchGroups);
 }
 function matchStats(side){const selected=filterPlayerNum,roster=side==='home'?activeMatch.homeRoster:activeMatch.awayRoster,gk=selected!=null&&roster.some(p=>String(p.num)===String(selected)&&p.isGk);
  const events=globalEvents.filter(e=>e.group==='shot'&&eventMatchesStatStrength(e,side)&&(gk?e.team!==side&&String(e.defendingGk)===String(selected)&&['Gól','Védés'].includes(e.result):e.team===side&&(selected==null||String(e.playerNum)===String(selected))));

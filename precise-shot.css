@@ -36,3 +36,25 @@ button.ks-precise-statline:hover{background:#e5f4f4}
 .ks-precise-finish-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;border:1px solid #d5e5e9;border-radius:8px;padding:8px;margin:8px 0;background:#f5fafb}
 .ks-precise-finish-row .ks-precise-muted{flex-basis:100%}
 .ks-precise-seven-btn.selected{background:#087f8c!important;color:white!important;border-color:#087f8c!important}
+
+.ks-area-coverage{padding:10px 12px;border:1px solid #d5e5e9;border-radius:8px;margin:10px 0;background:#f5fafb}
+.ks-area-track{height:6px;border-radius:4px;background:#dce9ec;overflow:hidden;margin:6px 0}
+.ks-area-fill{height:100%;background:#087f8c;border-radius:4px}
+.ks-area-warning{color:#80521d;font-size:12px;margin:6px 0!important}
+.ks-area-matches{margin:10px 0;padding:9px;border:1px solid #d5e5e9;border-radius:8px}
+.ks-area-matches summary{font-weight:700;color:#254d61;cursor:pointer;font-size:13px}
+.ks-area-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px;text-align:left}
+.ks-area-table td,.ks-area-table th{border-bottom:1px solid #e3edef;padding:6px 4px;vertical-align:middle}
+.ks-area-table td:not(:first-child),.ks-area-table th:not(:first-child){text-align:center;white-space:nowrap}
+.ks-area-match-link{font:inherit;text-align:left;color:#0b7181;border:0;background:transparent;cursor:pointer;padding:0}
+.ks-area-match-link:hover{text-decoration:underline}
+.ks-area-map h4,.ks-area-ranking h4{margin:8px 0;color:#254d61}
+.ks-area-map .ks-precise-court{max-height:460px}
+.ks-area-map .ks-precise-techrow{margin:8px 0}
+.ks-area-rank{display:block;width:100%;text-align:left;color:#20364a;background:#fff;border:1px solid #e1ecef;border-radius:7px;padding:8px;margin-bottom:6px;font:inherit;font-size:12px}
+button.ks-area-rank{cursor:pointer}
+button.ks-area-rank:hover{background:#e8f5f5}
+.ks-area-rank-head{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.ks-area-rank-head b{white-space:nowrap;color:#087f8c}
+.ks-area-rank .ks-area-track{height:5px}
+@media(max-width:600px){.ks-area-table{font-size:10px}.ks-area-table td,.ks-area-table th{padding:5px 3px}}
