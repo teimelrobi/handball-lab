@@ -24,3 +24,7 @@
 .ks-precise-statdetails h4{margin:9px 0 3px;color:#215568;font-size:13px}
 .ks-precise-statline{font-size:12px;padding:3px 0;border-bottom:1px solid #e4edf0}
 @media(max-width:600px){.ks-precise-statlayout{grid-template-columns:1fr}.ks-precise-dialog{width:min(360px,calc(100vw - 24px));max-height:68dvh}.ks-precise-dialog .ks-precise-court{max-height:25vh}}
+
+#tab-shot .shot-pitch-wrap{flex-direction:column;justify-content:flex-start;align-items:stretch!important}
+#tab-shot .shot-pitch-wrap .ks-precise-editor,#tab-shot .ks-precise-legacy{width:100%;box-sizing:border-box}
+#tab-shot .ks-precise-legacy .shot-pitch{margin:8px auto 0}
