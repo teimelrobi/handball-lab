@@ -84,34 +84,60 @@ function init(){
  const legacy=el('details','ks-precise-legacy');legacy.append(el('summary','','Régi zónás kiválasztás (opcionális)'),old);wrap.append(legacy);renderMain();
  const bar=$('vr-new-event-toolbar');if(bar){const b=el('button','btn-arch-action','Lövések pontosítása');b.type='button';b.onclick=()=>openReview();bar.append(b);}
 }
+const finishOptions=['Átlövés','Betörés','Beálló','7 méteres'];
+const sevenLabel=value=>/^(?:7\s*(?:m|meter|meteres)(?:\s*[- ]?\s*(?:loves|es))?|hetmeteres)$/.test(String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase());
+const isSeven=e=>e?.group==='shot'&&(sevenLabel(e.shotFinish)||sevenLabel(e.detailsFrom));
+function changeFinish(e,value){
+ if(!finishOptions.includes(value))return;
+ e.shotFinish=value;e.detailsFrom=value;
+ if(value==='7 méteres'){e.shotZone='';e.shotWing='';}
+}
+function eligibleIndices(r){return r.events.map((e,i)=>r.includeSeven||!isSeven(e)?i:-1).filter(i=>i>=0);}
+function nextIndex(r,delta){const ids=eligibleIndices(r);return delta>0?ids.find(i=>i>r.index):ids.slice().reverse().find(i=>i<r.index);}
 let dlg=null,review=null;
 function closeReview(){if(dlg){const old=dlg;dlg=null;review=null;if(old.open)old.close();old.remove();}}
 function openReview(id){
  const match=currentVideoMatch;if(!match||match.locked)return alert('A mérkőzés zárolt. A pontosításhoz először oldd fel az archívumban.');
  const events=(id==null?videoEventList():match.events||[]).filter(e=>e.group==='shot'&&(id==null||e.id===id)).slice().sort((a,b)=>a.period-b.period||a.seconds-b.seconds);
  if(!events.length)return alert('Nincs lövés a kiválasztott események között.');
- window.KSStatVideo?.queueStop(true);closeReview();review={match,events,index:0,owner:cloudUser?.id||'local'};
+ window.KSStatVideo?.queueStop(true);closeReview();review={match,events,index:0,includeSeven:id!=null,owner:cloudUser?.id||'local'};
+ review.index=eligibleIndices(review)[0]??0;
  dlg=el('dialog','ks-precise-dialog');const ownDialog=dlg;dlg.addEventListener('close',()=>{ownDialog.remove();if(dlg===ownDialog){dlg=null;review=null;}},{once:true});document.body.append(dlg);drawReview();dlg.show();
 }
 function drawReview(){
- const r=review,e=r?.events[r.index];if(!r||!e)return;
- dlg.replaceChildren();const data=normalized(e),h=el('h3','','Lövés pontosítása · '+(r.index+1)+' / '+r.events.length);
+ const r=review;if(!r||!dlg)return;
+ const ids=eligibleIndices(r),e=r.events[r.index],sevenCount=r.events.filter(isSeven).length;
+ dlg.replaceChildren();
+ const filter=el('label','ks-precise-seven-filter'),check=el('input');check.type='checkbox';check.checked=r.includeSeven;filter.append(check,el('span','','7 méteresek is ('+sevenCount+')'));
+ check.onchange=()=>{r.includeSeven=check.checked;const shown=eligibleIndices(r);if(!shown.includes(r.index))r.index=shown.find(i=>i>=r.index)??shown.at(-1)??0;drawReview();};
+ const button=(label,fn)=>{const b=el('button','btn-arch-action',label);b.type='button';b.onclick=fn;return b;};
+ if(!ids.length||!e||!ids.includes(r.index)){dlg.append(el('h3','','Lövések pontosítása'),filter,el('p','','Minden kiválasztott lövés már 7 méteresnek van jelölve.'),button('Bezárás',closeReview));return;}
+ const data=normalized(e),h=el('h3','','Lövés pontosítása · '+(ids.indexOf(r.index)+1)+' / '+ids.length);
  const sub=el('p','','#'+e.playerNum+' '+(e.playerName||'')+' · '+e.period+'. félidő '+e.time+' · '+e.result+' · '+(e.shotZone||e.detailsFrom||''));
- const progress=el('small','ks-precise-muted',r.events.filter(x=>valid(x.shotPoint)).length+' / '+r.events.length+' pontos hely rögzítve');
+ const progress=el('small','ks-precise-muted',ids.filter(i=>valid(r.events[i].shotPoint)).length+' / '+ids.length+' pontos hely rögzítve'+(!r.includeSeven?' · '+sevenCount+' hetes kihagyva':''));
+ const finishRow=el('div','ks-precise-finish-row'),finishLabel=el('label','ks-precise-techrow','Befejezés módja'),finish=el('select','ks-precise-technique');
+ const original=isSeven(e)?'7 méteres':(e.shotFinish||e.detailsFrom||'Nincs megadva');
+ const keep=el('option','','Változatlan: '+original);keep.value='';finish.append(keep);
+ for(const name of finishOptions){const opt=el('option','',name);opt.value=name;finish.append(opt);}
+ finishLabel.append(finish);
+ const seven=button('7 m lövés',()=>{finish.value=finish.value==='7 méteres'?'':'7 méteres';refreshFinish();});
+ seven.classList.add('ks-precise-seven-btn');
+ const finishHint=el('small','ks-precise-muted');
+ function refreshFinish(){const marked=finish.value==='7 méteres'||(!finish.value&&isSeven(e));seven.classList.toggle('selected',marked);seven.setAttribute('aria-pressed',String(marked));finishHint.textContent=marked?'A heteshez nem kötelező pályapontot megadni.':'A meglévő befejezés csak akkor változik, ha itt másikat választasz.';}
+ finish.onchange=refreshFinish;finishRow.append(finishLabel,seven,finishHint);refreshFinish();
  const host=el('div','ks-precise-editor');editor(host,data,()=>{});
  const bar=el('div','ks-precise-controls');
- const button=(label,fn)=>{const b=el('button','btn-arch-action',label);b.type='button';b.onclick=fn;return b;};
  function jump(quiet=false){const v=$('match-video');if(!v?.getAttribute('src')||v.readyState<1){if(!quiet)alert('Előbb töltsd be a videót a Videószobában.');return;}const direct=typeof e.videoTime==='number'&&Number.isFinite(e.videoTime)?e.videoTime:null;const abs=eventAbsoluteSeconds(e.period,Number(e.seconds)||0);const mapped=officialVideoTimeAtGame(abs,e.period,r.match);const t=direct??mapped;if(t==null||!Number.isFinite(t)){if(!quiet)alert('Nincs mentett vagy szinkronizált videóidőpont ehhez a lövéshez.');return;}v.pause();v.currentTime=Math.max(0,Math.min(v.duration||t,t));}
  function save(next){
   if(currentVideoMatch!==r.match||r.match.locked||r.owner!==(cloudUser?.id||'local'))return alert('A mérkőzés vagy a fiók megváltozott.');
   const actual=(r.match.events||[]).find(x=>x.id===e.id);if(!actual)return alert('Az esemény már nem található.');
-  Object.assign(actual,payload(data));persistVideoRoomMatch();renderVideoEvents();
-  if(next&&r.index+1<r.events.length){r.index++;drawReview();}else closeReview();
+  Object.assign(actual,payload(data));changeFinish(actual,finish.value);persistVideoRoomMatch();renderVideoEvents();
+  const i=nextIndex(r,1);if(next&&i!==undefined){r.index=i;drawReview();}else closeReview();
  }
- const prev=button('← Előző',()=>{if(r.index>0){r.index--;drawReview();}});prev.disabled=r.index===0;
- const next=button('Kihagyás / következő →',()=>{if(r.index+1<r.events.length){r.index++;drawReview();}else closeReview();});
+ const prev=button('← Előző',()=>{const i=nextIndex(r,-1);if(i!==undefined){r.index=i;drawReview();}});prev.disabled=nextIndex(r,-1)===undefined;
+ const next=button('Kihagyás / következő →',()=>{const i=nextIndex(r,1);if(i!==undefined){r.index=i;drawReview();}else closeReview();});
  bar.append(button('Ugrás a videón',()=>jump()),prev,next,button('Mentés',()=>save(false)),button('Mentés és következő',()=>save(true)),button('Bezárás',closeReview));
- dlg.append(h,sub,progress,host,bar,el('small','ks-precise-muted','Csak a pontos koordináta, kezdőpont és technika változik. A korábbi lövészóna, eredmény, időpont és egyéb statisztika megmarad.'));jump(true);
+ dlg.append(h,sub,filter,progress,finishRow,host,bar,el('small','ks-precise-muted','A pontos koordináta, kezdőpont és technika menthető; a befejezés csak külön választással módosul. Az eredmény, játékos és időpont változatlan.'));jump(true);
 }
 function statPanel(host,events,play){
  if(!host)return;host.querySelector(':scope > .ks-precise-stats')?.remove();

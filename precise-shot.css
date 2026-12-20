@@ -31,3 +31,8 @@
 
 button.ks-precise-statline{display:block;width:100%;text-align:left;background:transparent;color:#0b7181;border:0;border-bottom:1px solid #e4edf0;cursor:pointer;font:inherit;font-size:12px;padding:4px 0}
 button.ks-precise-statline:hover{background:#e5f4f4}
+
+.ks-precise-seven-filter{display:flex;align-items:center;gap:7px;font-size:12px;margin:6px 0;color:#254d61;cursor:pointer}
+.ks-precise-finish-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;border:1px solid #d5e5e9;border-radius:8px;padding:8px;margin:8px 0;background:#f5fafb}
+.ks-precise-finish-row .ks-precise-muted{flex-basis:100%}
+.ks-precise-seven-btn.selected{background:#087f8c!important;color:white!important;border-color:#087f8c!important}
