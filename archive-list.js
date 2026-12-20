@@ -5,6 +5,14 @@ const $=id=>document.getElementById(id);
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 const str=x=>String(x??'');
 const normalize=x=>str(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('hu');
+const isOwnTeam=name=>/\bbudai\s+farkasok\b/.test(normalize(name));
+function matchOutcome(m){
+ const home=isOwnTeam(m.homeName),away=isOwnTeam(m.awayName);
+ if(home===away||m.homeScore==null||m.awayScore==null||str(m.homeScore).trim()===''||str(m.awayScore).trim()==='')return '';
+ const h=Number(m.homeScore),a=Number(m.awayScore);
+ if(!Number.isFinite(h)||!Number.isFinite(a)||h<0||a<0||h===a)return '';
+ return (home?h>a:a>h)?'win':'loss';
+}
 const owner=()=>cloudUser?.id||'local';
 let generation=0,query='',lastOwner='',menu=null,trigger=null;
 function closeMenu(focus=false){if(menu)menu.remove();if(trigger){trigger.setAttribute('aria-expanded','false');if(focus&&trigger.isConnected)trigger.focus();}menu=null;trigger=null;}
@@ -62,10 +70,10 @@ function render(matches){
  thead.append(head);table.append(thead);const body=el('tbody');table.append(body);wrap.append(table);root.append(wrap);
  const nodes=new Map(),rows=[];
  for(const m of sorted){
-  const tr=el('tr','ks-archive-row');tr.onclick=()=>kezistatOpenMatchCenter(m.id);
+  const outcome=matchOutcome(m);const tr=el('tr','ks-archive-row'+(outcome?' ks-archive-'+outcome:''));tr.onclick=()=>kezistatOpenMatchCenter(m.id);
   const day=el('td','ks-archive-date',m.date||'—');if(m.league)day.append(el('small','',m.league));if(m.location)day.title=m.location;
-  const home=el('td','ks-archive-team'),open=el('button','ks-archive-open',m.homeName||'—');open.type='button';open.title='Mérkőzésközpont megnyitása';open.onclick=e=>{e.stopPropagation();kezistatOpenMatchCenter(m.id);};home.append(open);
-  const away=el('td','ks-archive-team',m.awayName||'—');
+  const home=el('td','ks-archive-team'+(isOwnTeam(m.homeName)?' ks-archive-own':'')),open=el('button','ks-archive-open',m.homeName||'—');open.type='button';open.title='Mérkőzésközpont megnyitása';open.onclick=e=>{e.stopPropagation();kezistatOpenMatchCenter(m.id);};home.append(open);
+  const away=el('td','ks-archive-team'+(isOwnTeam(m.awayName)?' ks-archive-own':''),m.awayName||'—');
   const score=el('td','ks-archive-score',str(m.homeScore??'—')+' : '+str(m.awayScore??'—'));
   const vc=el('td'),v=el('span');status(v,'loading');vc.append(v);nodes.set(str(m.id),v);
   const lock=el('td','ks-archive-lock');lock.append(el('i',m.locked?'fas fa-lock':'fas fa-lock-open'),el('span','',m.locked?'Lezárt':'Nyitott'));
