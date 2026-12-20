@@ -7102,20 +7102,45 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
         async function clipDownloadDriveFileById(fileId,name,status){
             if(!isDriveAuthorized()&&!await clipEnsureDriveAccess())throw Error('Google Drive engedély szükséges.');
             const report=message=>{if(status)status.textContent=message;const picker=document.getElementById('clip-drive-picker-status');if(picker)picker.textContent=message;};
-            report('Kapcsolódás a Drive-videóhoz: '+name);
-            const res=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(fileId)+'?alt=media',{headers:{Authorization:'Bearer '+driveAccessToken}});
-            if(!res.ok){let detail='';try{detail=(await res.json())?.error?.message||'';}catch(e){}throw Error('Drive videóletöltés sikertelen ('+res.status+'): '+detail);}
-            const total=Number(res.headers.get('content-length'))||0;
-            if(!res.body){report('Videó letöltése…');const blob=await res.blob();return new File([blob],name||'drive-video.mp4',{type:blob.type||'video/mp4'});}
-            const reader=res.body.getReader(),chunks=[];let received=0,lastUpdate=0;
-            while(true){
-                const {done,value}=await reader.read();if(done)break;
-                chunks.push(value);received+=value.byteLength;
-                if(Date.now()-lastUpdate>350){report('Videó letöltése: '+(total?Math.round(received/total*100)+'%':' '+Math.round(received/1048576)+' MB')+' – '+name);lastUpdate=Date.now();}
+            const base='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(fileId);
+            const auth=()=>({Authorization:'Bearer '+driveAccessToken});
+            const retry=async(fn,label)=>{
+                let last;
+                for(let attempt=0;attempt<4;attempt++){
+                    try{return await fn();}catch(e){last=e;if(e.permanent||attempt===3)throw e;report(label+' · újrapróbálkozás '+(attempt+1)+'/3');await new Promise(r=>setTimeout(r,500*Math.pow(2,attempt)));}
+                }throw last;
+            };
+            const request=async(url,headers={})=>{
+                if(!isDriveAuthorized()&&!await clipEnsureDriveAccess())throw Object.assign(Error('Google Drive engedély lejárt. Kapcsold össze újra.'),{permanent:true});
+                const res=await fetch(url,{headers:{...auth(),...headers}});
+                if(res.status===401){driveAccessToken=null;driveTokenExpiresAt=0;updateDriveUI();throw Error('Google Drive engedély lejárt.');}
+                if(!res.ok){let detail='';try{detail=(await res.json())?.error?.message||'';}catch(e){}throw Object.assign(Error('Drive HTTP '+res.status+(detail?': '+detail:'')),{permanent:![408,429,500,502,503,504].includes(res.status)});}
+                return res;
+            };
+            report('Videó méretének ellenőrzése: '+name);
+            const meta=await retry(async()=>await (await request(base+'?fields=id,name,size,mimeType,capabilities(canDownload)&supportsAllDrives=true')).json(),'Videóadatok');
+            if(meta.capabilities?.canDownload===false)throw Error('A Google Drive nem engedélyezi a fájl letöltését.');
+            const total=Number(meta.size)||0, mime=meta.mimeType||'video/mp4',url=base+'?alt=media&supportsAllDrives=true';
+            if(!total)throw Error('A Drive nem adott meg letölthető videóméretet.');
+            const chunks=[],step=8*1024*1024;
+            for(let start=0;start<total;start+=step){
+                const end=Math.min(total-1,start+step-1);
+                const chunk=await retry(async()=>{
+                    const res=await request(url,{Range:'bytes='+start+'-'+end});
+                    if(res.status!==206){
+                        if(start===0&&res.status===200&&total<=step){const blob=await res.blob();if(blob.size===total)return blob;}
+                        try{await res.body?.cancel();}catch(e){}
+                        throw Object.assign(Error('A Drive nem támogatja a részletekben történő letöltést ennél a fájlnál.'),{permanent:true});
+                    }
+                    const range=res.headers.get('content-range');
+                    if(range&&range!=='bytes '+start+'-'+end+'/'+total)throw Error('Hibás Drive bájttartomány.');
+                    const blob=await res.blob();if(blob.size!==end-start+1)throw Error('Hiányos videórészlet.');return blob;
+                },'Videórészlet '+Math.floor(start/step+1));
+                chunks.push(chunk);
+                report('Videó letöltése: '+Math.round((end+1)/total*100)+'% · '+Math.round((end+1)/1048576)+' / '+Math.round(total/1048576)+' MB – '+name);
             }
             report('Videó előkészítése a lejátszáshoz…');
-            const blob=new Blob(chunks,{type:res.headers.get('content-type')||'video/mp4'});
-            return new File([blob],name||'drive-video.mp4',{type:blob.type||'video/mp4'});
+            return new File(chunks,name||meta.name||'drive-video.mp4',{type:mime});
         }
         async function clipImportDriveVideo(remote){
             const projectId=clipProjectId,status=document.getElementById('clip-save-status'),pickerStatus=document.getElementById('clip-drive-picker-status');
@@ -8915,7 +8940,7 @@ window.addEventListener('message',async e=>{
 <script src="./playbook-stat.js?v=1"></script>
 <style>.pdv-shell{width:min(1200px,100%);margin:auto}.pdv-selectors{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}.pdv-selectors label{display:grid;gap:5px;flex:1;min-width:180px;color:#183a56;font-weight:650}.pdv-shell :is(select,input:not([type=checkbox]),textarea){padding:10px;border:1px solid #cbdbe6;border-radius:8px;background:#f8fafc;color:#20364a;min-width:0;font:inherit;user-select:text}.pdv-shell textarea{min-height:75px;resize:vertical}.pdv-hero{background:linear-gradient(115deg,#183a56,#087f8c);color:white;padding:24px;border-radius:16px;margin-bottom:14px}.pdv-hero p{margin-top:7px;color:#d9eef4}.pdv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px}.pdv-metric,.pdv-card{background:white;border:1px solid #d8e2eb;border-radius:12px;padding:15px;box-shadow:0 3px 14px #183a5610}.pdv-metric{display:grid;gap:6px}.pdv-metric span,.pdv-muted{font-size:13px;color:#53697d;line-height:1.5}.pdv-metric strong{font-size:24px;color:#183a56}.pdv-card{margin-bottom:14px;display:grid;gap:12px}.pdv-card h3{color:#183a56;font-size:19px}.pdv-trend{display:grid;grid-template-columns:85px 145px minmax(40px,1fr) 48px;align-items:center;gap:8px;font-size:13px}.pdv-track{height:12px;background:#e7edf3;border-radius:8px;overflow:hidden}.pdv-track div{height:100%;background:#087f8c;border-radius:8px}.pdv-form{display:grid;grid-template-columns:2fr 1fr;gap:9px}.pdv-form textarea{grid-column:1/-1}.pdv-button{border:1px solid #cbdbe6;border-radius:8px;background:#f5f8fb;color:#183a56;padding:9px 13px;font-weight:650;cursor:pointer;min-height:40px;width:fit-content}.pdv-primary{background:#087f8c;color:white;border-color:#087f8c}.pdv-goal{border-top:1px solid #d8e2eb;padding:10px 0;display:grid;gap:7px}.pdv-goal label{display:flex;align-items:center;gap:9px}.pdv-goal input{accent-color:#087f8c}@media(max-width:600px){#view-player-development{padding:12px}.pdv-trend{grid-template-columns:65px 1fr 40px}.pdv-trend span:nth-child(2){grid-column:2/4}.pdv-track{grid-column:2}.pdv-form{grid-template-columns:1fr}.pdv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
 <div id="view-player-development" class="screen"><div class="pdv-shell"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><h2 class="page-title">Játékosfejlődési központ</h2><div class="pdv-selectors"><label>Csapat<select id="pdv-team"></select></label><label>Játékos<select id="pdv-player"></select></label></div><div id="pdv-detail"></div></div></div><script src="./player-development.js?v=1"></script>
-<dialog id="analysis-drive-dialog" style="margin:auto;width:min(720px,95vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cbdbe6;border-radius:14px;background:white;color:#183a56"><h3>Google Drive · mérkőzésvideó</h3><div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button class="back-btn" style="margin:0" id="analysis-drive-back">← Mappa</button><button class="back-btn" style="margin:0" id="analysis-drive-close">Bezárás</button></div><input id="analysis-drive-search" placeholder="Keresés a mappában" style="width:100%;padding:10px;margin-bottom:10px"><p id="analysis-drive-path"></p><p id="analysis-drive-status" role="status"></p><div id="analysis-drive-list" style="display:grid;gap:6px;margin-top:12px"></div></dialog><script src="./analysis-drive.js?v=2"></script>
+<dialog id="analysis-drive-dialog" style="margin:auto;width:min(720px,95vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cbdbe6;border-radius:14px;background:white;color:#183a56"><h3>Google Drive · mérkőzésvideó</h3><div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button class="back-btn" style="margin:0" id="analysis-drive-back">← Mappa</button><button class="back-btn" style="margin:0" id="analysis-drive-close">Bezárás</button></div><input id="analysis-drive-search" placeholder="Keresés a mappában" style="width:100%;padding:10px;margin-bottom:10px"><p id="analysis-drive-path"></p><p id="analysis-drive-status" role="status"></p><div id="analysis-drive-list" style="display:grid;gap:6px;margin-top:12px"></div></dialog><script src="./analysis-drive.js?v=3"></script>
 <style>
 #vr-drawing-tools{display:none!important}
 #view-video-room.vr-drawing #vr-workspace{display:grid!important;grid-template-columns:190px minmax(0,1fr) minmax(245px,23%);gap:10px;padding:10px;min-height:0}
