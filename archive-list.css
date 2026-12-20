@@ -12,7 +12,12 @@
 .ks-archive-row:hover td,.ks-archive-row:focus-within td{background:#edf7f8}
 .ks-archive-date{white-space:nowrap;font-variant-numeric:tabular-nums}
 .ks-archive-date small{display:block;color:var(--text-muted,#607487);font-size:10px;max-width:145px;overflow:hidden;text-overflow:ellipsis}
-.ks-archive-team{font-weight:600;min-width:100px}
+.ks-archive-team{font-weight:400;min-width:100px}
+.ks-archive-table .ks-archive-own{font-weight:800;color:#183a56}
+.ks-archive-table .ks-archive-win td{background:#edf8ef}
+.ks-archive-table .ks-archive-loss td{background:#fceff0}
+.ks-archive-table .ks-archive-win:hover td,.ks-archive-table .ks-archive-win:focus-within td{background:#e2f2e6}
+.ks-archive-table .ks-archive-loss:hover td,.ks-archive-table .ks-archive-loss:focus-within td{background:#f8e3e5}
 .ks-archive-open{font:inherit;text-align:left;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .ks-archive-open:hover{text-decoration:underline}
 .ks-archive-table .ks-archive-score{font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap;text-align:center;color:#0b7181;font-size:16px}
