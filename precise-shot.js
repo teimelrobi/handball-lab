@@ -100,8 +100,8 @@ function openReview(id){
  const match=currentVideoMatch;if(!match||match.locked)return alert('A mérkőzés zárolt. A pontosításhoz először oldd fel az archívumban.');
  const events=(id==null?videoEventList():match.events||[]).filter(e=>e.group==='shot'&&(id==null||e.id===id)).slice().sort((a,b)=>a.period-b.period||a.seconds-b.seconds);
  if(!events.length)return alert('Nincs lövés a kiválasztott események között.');
- window.KSStatVideo?.queueStop(true);closeReview();review={match,events,index:0,includeSeven:id!=null||events.every(isSeven),single:id!=null,owner:cloudUser?.id||'local'};
- review.index=eligibleIndices(review)[0];
+ window.KSStatVideo?.queueStop(true);closeReview();review={match,events,index:0,includeSeven:id!=null,owner:cloudUser?.id||'local'};
+ review.index=eligibleIndices(review)[0]??0;
  dlg=el('dialog','ks-precise-dialog');const ownDialog=dlg;dlg.addEventListener('close',()=>{ownDialog.remove();if(dlg===ownDialog){dlg=null;review=null;}},{once:true});document.body.append(dlg);drawReview();dlg.show();
 }
 function drawReview(){
