@@ -26,6 +26,7 @@ function actionMenu(m,b){
  ['fas fa-edit','Utólagos szerkesztés',()=>openArchiveEventEditor(m.id)],
  [m.locked?'fas fa-unlock':'fas fa-lock',m.locked?'Feloldás':'Lezárás',()=>toggleArchiveLock(m.id)],
  ['fas fa-calendar-alt','Dátum módosítása',()=>editArchiveDate(m.id)],
+ ['fas fa-trophy','Bajnokság módosítása',()=>editArchiveLeague(m.id)],
  ['fas fa-map-marker-alt','Helyszín módosítása',()=>editArchiveLocation(m.id)],
  ['fas fa-users','Csapatnevek módosítása',()=>editArchiveTeams(m.id)],
  ['fas fa-download','CSV export',()=>exportArchiveCSV(m.id)],
