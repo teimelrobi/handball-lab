@@ -78,7 +78,7 @@ function setMedia(k,url,source){
 }
 async function downloadSource(url,out){const source=streamSource(url);if(!source)return null;return clipDownloadDriveFileById(source.id,source.name,out);}
 function carryRoom(url){if(streamSource(url))bindSlot('room',url);}
-function clearStreams(){for(const k of ['live','room']){const v=$(k==='live'?'live-video-player':'match-video');if(v&&streamSource(v.src)){v.pause();v.removeAttribute('src');v.load();}}streams.clear();slots.clear();}
+function clearStreams(){for(const k of ['live','room']){const v=$(k==='live'?'live-video-player':'match-video');if(v&&slots.has(k)){v.pause();v.removeAttribute('src');v.load();}}streams.clear();slots.clear();}
 
 const button=(text,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn-arch-action';b.textContent=text;b.onclick=fn;return b;};
 function releaseLive(){forget('live');if(liveUrl?.startsWith('blob:'))URL.revokeObjectURL(liveUrl);liveUrl='';}
