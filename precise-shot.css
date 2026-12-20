@@ -58,3 +58,6 @@ button.ks-area-rank:hover{background:#e8f5f5}
 .ks-area-rank-head b{white-space:nowrap;color:#087f8c}
 .ks-area-rank .ks-area-track{height:5px}
 @media(max-width:600px){.ks-area-table{font-size:10px}.ks-area-table td,.ks-area-table th{padding:5px 3px}}
+
+.ks-precise-feedback{font-size:12px;color:#24596a;background:#edf6f6;border-radius:6px;padding:7px;min-height:1em}
+.ks-precise-dialog .ks-precise-controls .btn-arch-action{flex:1 1 95px;min-width:0;white-space:normal;line-height:1.2}
