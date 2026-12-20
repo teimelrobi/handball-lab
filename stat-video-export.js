@@ -162,7 +162,7 @@ function queuePlay(){
  const item=queue.items[queue.index],v=video();
  if(currentVideoMatch?.id!==item.x.m.id||!Number.isFinite(v.duration)||v.duration<=0)return;
  clearTimeout(loadTimer);queue.loading=false;queue.failed=false;
- const c=plan([item.e],currentVideoMatch,v.duration,5,3,officialVideoTimeAtGame).clips[0];
+ const current=(currentVideoMatch.events||[]).find(e=>e.id===item.e.id);const c=current?plan([current],currentVideoMatch,v.duration,5,3,officialVideoTimeAtGame).clips[0]:null;
  if(!c){queue.skipped++;queue.clip=null;queueText('Nincs használható videóidőpont, a jelenet kimarad.');if(queue.index+1<queue.items.length){queue.index++;queueOpen();}else{queue.running=false;queueText('Lejátszási sor vége.');}return;}
  queue.clip=c;queue.running=true;const token=++stepToken;v.pause();
  videoPlaylistIndex=videoEventList().findIndex(e=>e.id===item.e.id);renderVideoEvents();updateVideoFilterBar();
@@ -172,11 +172,11 @@ function queuePlay(){
 function queueStep(delta){if(!queue||queue.loading)return;const next=queue.index+delta;if(next<0||next>=queue.items.length)return;queue.index=next;queueOpen();}
 function queueSkipMatch(){if(!queue||queue.loading)return;const id=queue.items[queue.index].x.m.id;const next=queue.items.findIndex((i,n)=>n>queue.index&&i.x.m.id!==id);if(next>=0){queue.skipped+=next-queue.index;queue.index=next;queueOpen();}}
 function queueToggle(){if(!queue||!queue.clip||queue.loading)return;const v=video();if(!v.paused){queue.running=false;v.pause();}else{if(v.currentTime>=queue.clip.end){v.currentTime=queue.clip.start;}queue.running=true;v.play().catch(()=>{if(queue)queue.running=false;});}}
-function queueJump(id){if(!queue||!currentVideoFilter?.careerPlaylist)return false;const i=queue.items.findIndex(x=>x.x.m.id===currentVideoMatch?.id&&x.e.id===id);if(i<0)return false;queue.index=i;queueOpen();return true;}
+function queueJump(id){if(!queue||!currentVideoFilter?.careerPlaylist)return false;if(queue.loading)return true;const i=queue.items.findIndex(x=>x.x.m.id===currentVideoMatch?.id&&x.e.id===id);if(i<0)return false;queue.index=i;queueOpen();return true;}
 function queueStart(matches,label){queueStop(true);const items=sortedQueue(matches);if(!items.length)return;queue={items,index:0,label,user:cloudUser?.id||'local',returnScreen:document.querySelector('.screen.active')?.id||'view-career-stats',skipped:0,loading:false,running:false,clip:null};queueOpen();}
-video().addEventListener('loadedmetadata',()=>{if(queue&&currentVideoFilter?.careerPlaylist&&queue.loading)queuePlay();});
+video().addEventListener('loadedmetadata',()=>{if(queue&&currentVideoFilter?.careerPlaylist&&(queue.loading||queue.failed))queuePlay();});
 video().addEventListener('error',()=>{if(queue&&currentVideoFilter?.careerPlaylist&&video().error)queueFail('A videó nem játszható le.');});
-video().addEventListener('timeupdate',()=>{if(!queue||!queue.running||queue.loading||!queue.clip||video().seeking||video().paused)return;if(video().currentTime>=queue.clip.end){video().pause();if(queue.index+1<queue.items.length){queue.index++;queueOpen();}else{queue.running=false;queueText('Lejátszási sor vége · '+queue.items.length+' jelenet.');}}});
+video().addEventListener('timeupdate',()=>{if(!queue||!queue.running||queue.loading||!queue.clip||video().seeking||video().paused)return;if(queue.user!==(cloudUser?.id||'local'))return queueStop(true);if(video().currentTime>=queue.clip.end){video().pause();if(queue.index+1<queue.items.length){queue.index++;queueOpen();}else{queue.running=false;queueText('Lejátszási sor vége · '+queue.items.length+' jelenet.');}}});
 video().addEventListener('ended',()=>{if(queue&&queue.running&&!queue.loading&&queue.clip){if(queue.index+1<queue.items.length){queue.index++;queueOpen();}else{queue.running=false;queueText('Lejátszási sor vége.');}}});
 
 function careerOpen(team,key,kind,matchId){
