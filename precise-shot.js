@@ -113,7 +113,7 @@ function drawReview(){
  bar.append(button('Ugrás a videón',()=>jump()),prev,next,button('Mentés',()=>save(false)),button('Mentés és következő',()=>save(true)),button('Bezárás',closeReview));
  dlg.append(h,sub,progress,host,bar,el('small','ks-precise-muted','Csak a pontos koordináta, kezdőpont és technika változik. A korábbi lövészóna, eredmény, időpont és egyéb statisztika megmarad.'));jump(true);
 }
-function statPanel(host,events){
+function statPanel(host,events,play){
  if(!host)return;host.querySelector(':scope > .ks-precise-stats')?.remove();
  const all=events.filter(e=>e.group==='shot'),known=all.filter(e=>valid(e.shotPoint)),techCount=all.filter(e=>techniques.includes(e.shotTechnique)).length;
  const panel=el('section','ks-precise-stats');panel.append(el('h3','','Pontos lövéselemzés'),el('p','ks-precise-muted',known.length+' / '+all.length+' lövés pontos helye ismert · '+techCount+' technika megadva'));
@@ -122,23 +122,23 @@ function statPanel(host,events){
  const bins=new Map();for(const e of known){const x=Math.min(9,Math.floor(e.shotPoint.x)),y=Math.min(19,Math.floor(e.shotPoint.y)),k=x+','+y;const b=bins.get(k)||{x,y,n:0};b.n++;bins.set(k,b);}
  const max=Math.max(1,...Array.from(bins.values()).map(b=>b.n));
  for(const b of bins.values())svg.append(svgNode('rect',{x:b.x,y:b.y,width:1,height:1,fill:'#db8a34',opacity:.12+.40*b.n/max}));
- for(const e of known){const circle=svgNode('circle',{cx:e.shotPoint.x,cy:e.shotPoint.y,r:'.17',fill:e.result==='Gól'?'#168043':'#b83746',stroke:'#fff','stroke-width':'.04'});const title=svgNode('title',{});title.textContent=(e.playerName||'')+' · '+e.result+' · '+metrics(e.shotPoint,e.shotStartPoint).distance+' m';circle.append(title);svg.append(circle);}
+ for(const e of known){const circle=svgNode('circle',{cx:e.shotPoint.x,cy:e.shotPoint.y,r:'.17',fill:e.result==='Gól'?'#168043':'#b83746',stroke:'#fff','stroke-width':'.04'});const title=svgNode('title',{});title.textContent=(e.playerName||'')+' · '+e.result+' · '+metrics(e.shotPoint,e.shotStartPoint).distance+' m';circle.append(title);if(play){circle.style.cursor='pointer';circle.setAttribute('tabindex','0');circle.setAttribute('role','button');circle.setAttribute('aria-label',title.textContent);circle.addEventListener('click',()=>play([e],'Pontos lövés'));circle.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();play([e],'Pontos lövés');}});}svg.append(circle);}
  const ms=known.map(e=>metrics(e.shotPoint,e.shotStartPoint)),avg=k=>ms.length?(ms.reduce((a,m)=>a+m[k],0)/ms.length).toFixed(1):'—';
  side.append(el('p','','Átlagos távolság: '+avg('distance')+(ms.length?' m':'')),el('p','','Átlagos oldalirányú szög: '+avg('angle')+(ms.length?'°':'')),el('p','','Átlagos kapunyílás: '+avg('goalOpening')+(ms.length?'°':'')));
- function group(title,labels,key){side.append(el('h4','',title));for(const label of labels){const list=all.filter(e=>key(e)===label),g=list.filter(e=>e.result==='Gól').length;side.append(el('div','ks-precise-statline',label+' · '+g+'/'+list.length+(list.length?' ('+Math.round(100*g/list.length)+'%)':'')));}}
+ function group(title,labels,key){side.append(el('h4','',title));for(const label of labels){const list=all.filter(e=>key(e)===label),g=list.filter(e=>e.result==='Gól').length;const row=el(list.length&&play?'button':'div','ks-precise-statline',label+' · '+g+'/'+list.length+(list.length?' ('+Math.round(100*g/list.length)+'%)':''));if(list.length&&play){row.type='button';row.onclick=()=>play(list,title+' · '+label);}side.append(row);}}
  group('Lövési távolság',['6 m alatt','6–9 m','9–11 m','11 m felett','Nincs megadva'],e=>{const d=metrics(e.shotPoint,e.shotStartPoint)?.distance;return d==null?'Nincs megadva':d<6?'6 m alatt':d<9?'6–9 m':d<=11?'9–11 m':'11 m felett';});
  group('Technika',[...techniques,'Nincs megadva'],e=>techniques.includes(e.shotTechnique)?e.shotTechnique:'Nincs megadva');
  group('Mozgásirány',['Befelé','Kifelé','Középen át','Egyenes','Oldalirányú','Helyben','Nincs megadva'],e=>metrics(e.shotPoint,e.shotStartPoint)?.direction||'Nincs megadva');
  layout.append(svg,side);panel.append(layout,el('small','ks-precise-muted','Zöld pont: gól · piros pont: egyéb lövés. A hőtérkép csak a pontosított lövéseket tartalmazza.'));host.append(panel);
 }
 function career(team,key,gk){
- const events=[];for(const m of db.matches||[]){const side=careerTeamSide(m,team);if(!side)continue;const p=key?careerMatchPlayer(m,side,key):null;if(key&&!p)continue;
- for(const e of m.events||[]){if(e.group!=='shot')continue;if(gk){if(e.team!==side&&String(e.defendingGk||'')===String(p.num)&&['Gól','Védés'].includes(e.result))events.push(e);}else if(e.team===side&&(!key||careerNorm(e.playerName)===key||(!e.playerName&&String(e.playerNum)===String(p.num))))events.push(e);}
- }statPanel($('career-stat-content'),events);
+ const events=[],links=new Map();for(const m of db.matches||[]){const side=careerTeamSide(m,team);if(!side)continue;const p=key?careerMatchPlayer(m,side,key):null;if(key&&!p)continue;
+ for(const e of m.events||[]){if(e.group!=='shot')continue;if(gk){if(e.team!==side&&String(e.defendingGk||'')===String(p.num)&&['Gól','Védés'].includes(e.result)){events.push(e);links.set(e,{m,p,side});}}else if(e.team===side&&(!key||careerNorm(e.playerName)===key||(!e.playerName&&String(e.playerNum)===String(p.num)))){events.push(e);links.set(e,{m,p,side});}}
+ }statPanel($('career-stat-content'),events,(selected,label)=>{const grouped=new Map();for(const e of selected){const l=links.get(e);if(!l)continue;const x=grouped.get(l.m.id)||{...l,events:[]};x.events.push(e);grouped.set(l.m.id,x);}window.KSStatVideo?.openEventMatches([...grouped.values()],label);});
 }
 function matchStats(side){const selected=filterPlayerNum,roster=side==='home'?activeMatch.homeRoster:activeMatch.awayRoster,gk=selected!=null&&roster.some(p=>String(p.num)===String(selected)&&p.isGk);
  const events=globalEvents.filter(e=>e.group==='shot'&&eventMatchesStatStrength(e,side)&&(gk?e.team!==side&&String(e.defendingGk)===String(selected)&&['Gól','Védés'].includes(e.result):e.team===side&&(selected==null||String(e.playerNum)===String(selected))));
- statPanel($('classic-stat-view'),events);
+ const host=$('shot-zone-summary')?.parentElement;statPanel(host,events,(list,label)=>openVideoRoom(activeMatch.id||null,{kind:'player-stat',label,eventIds:list.map(e=>e.id),preRoll:5,side},true));
 }
 window.KSPreciseShot={reset,clearPoint,payload:()=>payload(state),openReview,closeReview,career,matchStats,metrics,zone};init();
 })();
