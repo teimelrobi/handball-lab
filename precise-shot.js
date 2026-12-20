@@ -171,7 +171,7 @@ function statPanel(host,events,play,matchGroups=[],scope='all'){
  if(missing.length)coverage.append(el('p','ks-area-warning','A területi rangsor csak a pontosított mezőnylövéseket mutatja, nem a teljes lövésállományt.'));
  panel.append(coverage);
  if(matchGroups.length){
-  const details=el('details','ks-area-matches'),summary=el('summary','','Mérkőzésenkénti pontosítási állapot');details.append(summary);
+  const details=el('details','ks-area-matches'),summary=el('summary','','Mérkőzésenkénti pontosítási állapot');details.open=scope==='all';details.append(summary);
   const table=el('table','ks-area-table'),head=el('tr');for(const t of ['Mérkőzés','Pontos / mezőny','Hiányzik','7 m'])head.append(el('th','',t));const thead=el('thead');thead.append(head);table.append(thead);const body=el('tbody');
   matchGroups.forEach((g,i)=>{const a=areaStats(g.events),tr=el('tr'),cell=el('td'),btn=el('button','ks-area-match-link',[g.m.date,g.m.homeName+' – '+g.m.awayName].join(' · '));btn.type='button';btn.onclick=()=>statPanel(host,events,play,matchGroups,String(i));cell.append(btn);tr.append(cell,el('td','',a.known.length+' / '+a.field.length),el('td','',String(a.missing.length)),el('td','',String(a.sevens.length)));body.append(tr);});table.append(body);details.append(table);panel.append(details);
  }
@@ -185,8 +185,8 @@ function statPanel(host,events,play,matchGroups=[],scope='all'){
   const t=svgNode('text',{x:b.x+1,y:b.y+1.12,'font-size':'.65','font-weight':'800','text-anchor':'middle',fill:n/max>.62?'#fff':'#512a13','pointer-events':'none'});t.textContent=String(n);
   const title=svgNode('title',{});title.textContent=label;g.append(rect,t,title);bindSvg(g,b.events,label);svg.append(g);
  }
- const dots=svgNode('g',{'pointer-events':'none'});dots.style.display='none';
- for(const e of known){const c=svgNode('circle',{cx:e.shotPoint.x,cy:e.shotPoint.y,r:'.16',fill:e.result==='Gól'?'#168043':'#b83746',stroke:'#fff','stroke-width':'.045'});dots.append(c);}svg.append(dots);
+ const dots=svgNode('g',{});dots.style.display='none';
+ for(const e of known){const c=svgNode('circle',{cx:e.shotPoint.x,cy:e.shotPoint.y,r:'.16',fill:e.result==='Gól'?'#168043':'#b83746',stroke:'#fff','stroke-width':'.045'});const label=(e.playerName||'Lövés')+' · '+e.result;const t=svgNode('title',{});t.textContent=label;c.append(t);bindSvg(c,[e],label);dots.append(c);}svg.append(dots);
  const points=el('label','ks-precise-techrow'),check=el('input');check.type='checkbox';check.onchange=()=>dots.style.display=check.checked?'':'none';points.append(check,el('span','','Egyedi lövéspontok megjelenítése'));
  map.append(points,el('small','ks-precise-muted','Sötétebb mező = több lövés. A szám a lövések darabszáma. Kattints a mezőre a jelenetekhez.'));
  if(!known.length)map.append(el('p','ks-area-warning','Még nincs pontosított mezőnylövés ebben a kiválasztásban.'));
