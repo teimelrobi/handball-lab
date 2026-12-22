@@ -17,14 +17,18 @@ function fill(saved){
  if(saved?.variantId&&!Array.from(v.options).some(o=>o.value===saved.variantId))opt(v,saved.variantId,saved.variantName||'Korábbi változat');
  v.value=saved?.variantId||'base';v.disabled=!s.value;
 }
+async function attackPlays(uid=identity()){
+ let list=[];
+ if(cloudUser?.id&&cloudClient){for(let i=0;;i+=100){const {data,error}=await cloudClient.from('handball_playbook').select('play_id,data').eq('user_id',uid).order('play_id').range(i,i+99);if(error)throw error;if(uid!==identity())return [];list.push(...arr(data).map(r=>r.data));if(arr(data).length<100)break;}}
+ else {const raw=localStorage.getItem('kezistat_playbook_v1');list=raw===null?[{id:'csurgo-bal',name:'Csurgó bal'}]:JSON.parse(raw);}
+ return arr(list).filter(p=>p?.id&&p.name&&!['Védekezés','Visszarendeződés'].includes(p.category));
+}
 async function load(saved){
  const token=++request,uid=identity();owner=uid;catalog=[];fill(saved);$('ks-figure-status').textContent='Playbook betöltése…';
  try{
- let list=[];
- if(cloudUser?.id&&cloudClient){for(let i=0;;i+=100){const {data,error}=await cloudClient.from('handball_playbook').select('play_id,data').eq('user_id',uid).order('play_id').range(i,i+99);if(error)throw error;if(token!==request||uid!==identity())return;list.push(...arr(data).map(r=>r.data));if(arr(data).length<100)break;}}
- else {const raw=localStorage.getItem('kezistat_playbook_v1');list=raw===null?[{id:'csurgo-bal',name:'Csurgó bal'}]:JSON.parse(raw);}
+ const list=await attackPlays(uid);
  if(token!==request||uid!==identity())return;
- const chosen=$('ks-figure').value?{id:$('ks-figure').value,name:$('ks-figure').selectedOptions[0].textContent.replace(/ \(korábbi figura\)$/,''),variantId:$('ks-variant').value,variantName:$('ks-variant').selectedOptions[0]?.textContent}:null;catalog=arr(list).filter(p=>p?.id&&p.name&&!['Védekezés','Visszarendeződés'].includes(p.category));fill(chosen);$('ks-figure-status').textContent=catalog.length+' támadó figura';
+ const chosen=$('ks-figure').value?{id:$('ks-figure').value,name:$('ks-figure').selectedOptions[0].textContent.replace(/ \(korábbi figura\)$/,''),variantId:$('ks-variant').value,variantName:$('ks-variant').selectedOptions[0]?.textContent}:null;catalog=list;fill(chosen);$('ks-figure-status').textContent=catalog.length+' támadó figura';
  }catch(e){if(token===request&&uid===identity())$('ks-figure-status').textContent='A Playbook nem tölthető be. A korábbi jelölés megmarad.';}
 }
 function open(){const ev=editingEventId?globalEvents.find(e=>e.id===editingEventId):null;load(ev?.playbookFigure||null);visibility();}
@@ -51,6 +55,7 @@ function render(){
  const matches=current?[{...activeMatch,events:globalEvents}]:arr(db?.matches);
  const f={team:$('ks-figure-team').value,defense:$('ks-figure-defense').value,strength:$('ks-figure-strength').value,period:$('ks-figure-period').value,variant:$('ks-figure-variants').checked};
  const data=summarize(matches,f);
+ if(!current)window.KSMovement?.report(host,f);
  host.append(elem('p',data.tagged+' / '+data.total+' lezárt támadás jelölve · '+data.conflicts+' többféle jelölés miatt kihagyva.'));
  if(!data.rows.length){host.append(elem('p','Még nincs egyértelműen figurához rendelt lezárt támadás.'));return;}
  const table=elem('table');table.className='ks-figure-table';const head=elem('tr');for(const t of ['Figura','Támadás','Gól','Hatékonyság','Lövéssel zárt','Labdavesztés / hiba','Befejező játékosok'])head.append(elem('th',t));const thead=elem('thead');thead.append(head);table.append(thead);const body=elem('tbody');
@@ -58,5 +63,5 @@ function render(){
 }
 function report(one){current=one;const s=$('ks-figure-team');s.replaceChildren();opt(s,'','Mindkét / összes csapat');const matches=one?[activeMatch]:arr(db?.matches);for(const n of [...new Set(matches.flatMap(m=>[m.homeName,m.awayName]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hu')))opt(s,n,n);if(one&&activeMatch.homeName)s.value=activeMatch.homeName;$('ks-figure-report-title').textContent=one?'Figurák · aktuális mérkőzés':'Figurák · archivált mérkőzések';render();$('ks-figure-report').showModal();}
 for(const id of ['ks-figure-team','ks-figure-defense','ks-figure-strength','ks-figure-period','ks-figure-variants'])$(id).onchange=render;
-window.KSFigure={open,visibility,selected,report,summarize};
+window.KSFigure={open,visibility,selected,report,summarize,attackPlays,variants};
 })();
