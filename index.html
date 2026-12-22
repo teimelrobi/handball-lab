@@ -1216,6 +1216,10 @@
           <button class="btn-arch-action btn-arch-stat" onclick="clipConfirm()">Jelenet mentése</button>
           <button class="btn-arch-action" onclick="document.getElementById('clip-category-dialog').style.display='none'">Mégse</button>
         </div>
+        <div class="ksm-launch">
+          <div><strong>Mozgáskereső <small>Próba</small></strong><p>Jelölj ki és ments el egy támadást. Válassz egy 2–45 másodperces mintát a hasonló jelenetek kereséséhez.</p></div>
+          <button type="button" class="btn-arch-action btn-arch-stat" onclick="KSMovement.open()">Mozgáskereső</button>
+        </div>
         <h3 style="margin-top:22px;">Kijelölt jelenetek <small id="clip-count"></small></h3>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;align-items:center;">
           <select id="clip-filter-category" class="team-select" style="max-width:220px" onchange="clipRenderList()"><option value="">Minden kategória</option></select>
@@ -1977,6 +1981,7 @@ KOVÁCS DÁVID MÁTÉ
             window.kezistatPlaybookAuthChanged?.();
             window.kezistatShotLabAuthChanged?.();
             window.kezistatMatchCenterAuthChanged?.();
+            window.KSMovement?.authChanged();
             updateLoginGate();
             const pill = document.getElementById('cloud-status-pill');
             const home = document.getElementById('home-cloud-status');
@@ -2602,6 +2607,7 @@ KOVÁCS DÁVID MÁTÉ
 
         // --- NAVIGÁCIÓ ---
         function showScreen(screenId) {
+            if(screenId!=='view-clip-editor')window.KSMovement?.close();
             if(screenId!=='view-video-room')window.KSPreciseShot?.closeReview();
             window.KSArchiveList?.closeMenu();
             if(screenId!=='view-video-room')window.KSStatVideo?.queueStop(true);
@@ -6959,7 +6965,8 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
         let clipMatch=null,clipStart=null,clipEnd=null,clipCategory='',clipClips=[],clipVideoUrl=null;
 
         const CLIP_KEY='handball_lab_clips_v1',CLIP_PROJECTS_KEY='handball_lab_video_projects_v2';
-        let clipProjectId=null,clipProjectVideoName='',clipSaveTimer=null,clipProjectCache=[];
+        let clipProjectId=null,clipProjectVideoName='',clipProjectCache=[];
+        const clipSaveTimers=new Map(),clipCloudWrites=new Map();
         // Google Drive videótár: a meglévő Drive-fiók drive.file jogosultságával.
         const CLIP_DRIVE_FOLDER='Handball Lab Videos';
         let clipDriveFolderId='',clipDriveUploading=new Set();
@@ -7237,6 +7244,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
             return new File([blob],record.name||'merkozes.mp4',{type:blob.type||'video/mp4',lastModified:record.modified||Date.now()});
         }
         function clipAttachVideo(file){
+            window.KSMovement?.close();
             clipOriginalFile=file;clipProjectVideoName=file.name;
             if(clipVideoUrl)URL.revokeObjectURL(clipVideoUrl);
             clipVideoUrl=URL.createObjectURL(file);
@@ -7256,17 +7264,40 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
         }
 
         function clipLocalProjects(){try{return JSON.parse(localStorage.getItem(CLIP_PROJECTS_KEY)||'[]')}catch(e){return []}}
-        function clipSave(){
+        function clipSave(verifyLocal=false){
             if(!clipProjectId)return;
             const p={id:clipProjectId,title:document.getElementById('clip-project-title').value.trim()||'Új videóelemzés',match:clipMatch,clips:clipClips,videoName:clipOriginalFile?.name||clipProjectVideoName,driveFileId:clipProjectDriveFileId||undefined,ageGroup:clipCurrentAgeGroup(),selectedSides:{home:document.getElementById('clip-home').checked,away:document.getElementById('clip-away').checked},updatedAt:new Date().toISOString()};
-            try{const list=clipLocalProjects().filter(x=>x.id!==p.id);list.push(p);localStorage.setItem(CLIP_PROJECTS_KEY,JSON.stringify(list));localStorage.setItem(CLIP_KEY,JSON.stringify({match:clipMatch,clips:clipClips}));}catch(e){console.warn(e);}
+            try{
+                const list=JSON.parse(localStorage.getItem(CLIP_PROJECTS_KEY)||'[]').filter(x=>x.id!==p.id);
+                list.push(p);
+                const serialized=JSON.stringify(list);
+                localStorage.setItem(CLIP_PROJECTS_KEY,serialized);
+                if(verifyLocal===true&&localStorage.getItem(CLIP_PROJECTS_KEY)!==serialized)throw Error('A helyi projekt megváltozott.');
+            }catch(e){if(verifyLocal===true)throw e;console.warn(e);}
+            try{localStorage.setItem(CLIP_KEY,JSON.stringify({match:clipMatch,clips:clipClips}));}catch(e){console.warn(e);}
             const status=document.getElementById('clip-save-status');if(status)status.textContent='Helyben mentve';
-            clearTimeout(clipSaveTimer);
-            clipSaveTimer=setTimeout(async()=>{
-                if(!cloudClient||!cloudUser){if(status)status.textContent='Helyben mentve (felhőhöz jelentkezz be)';return;}
-                const {error}=await cloudClient.from('video_clip_projects').upsert({id:p.id,user_id:cloudUser.id,title:p.title,match_data:{...(p.match||{}),_clipSelectedSides:p.selectedSides},clips:p.clips,video_name:p.videoName,updated_at:p.updatedAt},{onConflict:'id'});
-                if(status&&clipProjectId===p.id)status.textContent=error?'Helyben mentve; felhőhiba: '+error.message:'Felhőbe mentve';
-            },500);
+            const client=cloudClient,uid=cloudUser?.id;
+            if(!client||!uid){if(status)status.textContent='Helyben mentve (felhőhöz jelentkezz be)';return;}
+            // A review can generate several saves in quick succession. Keep the
+            // latest snapshot per project, and serialize in-flight writes.
+            const key=uid+'|'+p.id;
+            const record={id:p.id,user_id:uid,title:p.title,match_data:{...(p.match||{}),_clipSelectedSides:p.selectedSides},clips:p.clips,video_name:p.videoName,updated_at:p.updatedAt};
+            const snapshot=JSON.parse(JSON.stringify(record));
+            clearTimeout(clipSaveTimers.get(key));
+            clipSaveTimers.set(key,setTimeout(()=>{
+                clipSaveTimers.delete(key);
+                const write=(clipCloudWrites.get(key)||Promise.resolve()).then(async()=>{
+                    if(cloudUser?.id!==uid||cloudClient!==client)return;
+                    let message='Felhőbe mentve';
+                    try{
+                        const {error}=await client.from('video_clip_projects').upsert(snapshot,{onConflict:'id'});
+                        if(error)throw error;
+                    }catch(error){message='Helyben mentve; felhőhiba: '+error.message;}
+                    if(status&&clipProjectId===p.id&&cloudUser?.id===uid&&!clipSaveTimers.has(key)&&clipCloudWrites.get(key)===write)status.textContent=message;
+                });
+                clipCloudWrites.set(key,write);
+                write.finally(()=>{if(clipCloudWrites.get(key)===write)clipCloudWrites.delete(key);});
+            },500));
         }
         async function openClipEditor(){
             showScreen('view-clip-projects');
@@ -7288,7 +7319,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
                 const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px;border-bottom:1px solid var(--border-color)';
                 const title=document.createElement('span');title.style.flex='1';title.textContent=p.title+' · '+(p.clips?.length||0)+' jelenet · '+new Date(p.updatedAt).toLocaleString('hu-HU');
                 const open=document.createElement('button');open.className='btn-arch-action btn-arch-stat';open.textContent='Folytatás';open.onclick=()=>clipOpenProject(p);
-                const del=document.createElement('button');del.className='btn-arch-action';del.textContent='Törlés';del.onclick=async()=>{if((p.clips||[]).some(c=>c.sharedDriveId))return alert('A projektben megosztott videólinkek vannak. Vond vissza a megosztásukat a jelenetlistában, és csak utána töröld a projektet.');if(!confirm('Törlöd a projektet?'))return;localStorage.setItem(CLIP_PROJECTS_KEY,JSON.stringify(clipLocalProjects().filter(x=>x.id!==p.id)));try{await clipVideoRecord(p.id,'readwrite',null);}catch(e){console.warn('Videótár törlése',e);}if(cloudClient&&cloudUser)await cloudClient.from('video_clip_projects').delete().eq('id',p.id);openClipEditor();};
+                const del=document.createElement('button');del.className='btn-arch-action';del.textContent='Törlés';del.onclick=async()=>{if((p.clips||[]).some(c=>c.sharedDriveId))return alert('A projektben megosztott videólinkek vannak. Vond vissza a megosztásukat a jelenetlistában, és csak utána töröld a projektet.');if(!confirm('Törlöd a projektet?'))return;const key=cloudUser?.id+'|'+p.id;clearTimeout(clipSaveTimers.get(key));clipSaveTimers.delete(key);await clipCloudWrites.get(key);localStorage.setItem(CLIP_PROJECTS_KEY,JSON.stringify(clipLocalProjects().filter(x=>x.id!==p.id)));try{await clipVideoRecord(p.id,'readwrite',null);}catch(e){console.warn('Videótár törlése',e);}if(cloudClient&&cloudUser)await cloudClient.from('video_clip_projects').delete().eq('id',p.id);openClipEditor();};
                 row.append(title,open,del);box.appendChild(row);
             }
         }
@@ -7622,6 +7653,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
         function clipNewProject(){clipOpenProject({id:crypto.randomUUID(),title:'Új videóelemzés',match:null,clips:[],videoName:''});clipSave();}
         function clipOpenProject(p){
             if(window.kezistatTelestrator?.confirmDraft()===false)return false;
+            window.KSMovement?.close();
             window.kezistatTelestrator?.reset();
             clipProjectId=p.id;clipMatch=p.match||null;clipClips=Array.isArray(p.clips)?p.clips:[];clipProjectVideoName=p.videoName||'';clipProjectDriveFileId=p.driveFileId||'';document.getElementById('clip-age-group').value=p.ageGroup||'U18';clipOriginalFile=null;clipSelectedIds.clear();document.getElementById('clip-home').checked=p.selectedSides?.home!==false;document.getElementById('clip-away').checked=p.selectedSides?.away!==false;
             if(clipVideoUrl){URL.revokeObjectURL(clipVideoUrl);clipVideoUrl=null;}
@@ -7844,7 +7876,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
             const category=document.getElementById('clip-filter-category')?.value||'';
             const player=document.getElementById('clip-filter-player')?.value||'';
             const search=(document.getElementById('clip-filter-search')?.value||'').trim().toLocaleLowerCase('hu-HU');
-            return clipClips.filter(c=>(!category||c.category===category)&&(!player||(c.player?.side+'|'+c.player?.num)===player)&&(!search||(c.category+' '+(c.tacticalCategory||'')+' '+(c.note||'')+' '+(c.player?.name||'')+' '+(c.player?.num||'')).toLocaleLowerCase('hu-HU').includes(search)));
+            return clipClips.filter(c=>(!category||c.category===category)&&(!player||(c.player?.side+'|'+c.player?.num)===player)&&(!search||(c.category+' '+(c.tacticalCategory||'')+' '+(c.movementName||'')+' '+(c.motionOutcome||'')+' '+(c.note||'')+' '+(c.player?.name||'')+' '+(c.player?.num||'')).toLocaleLowerCase('hu-HU').includes(search)));
         }
         function clipRefreshFilterOptions(){
             const cat=document.getElementById('clip-filter-category'),player=document.getElementById('clip-filter-player');
@@ -7875,13 +7907,15 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
             for(const c of visible){
                 const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px;border-bottom:1px solid var(--border-color)';
                 const select=document.createElement('input');select.type='checkbox';select.checked=clipSelectedIds.has(c.id);select.title='Exportálásra kijelölés';select.onchange=()=>{if(select.checked)clipSelectedIds.add(c.id);else clipSelectedIds.delete(c.id);document.getElementById('clip-count').textContent='('+visible.length+' / '+clipClips.length+' db, kijelölve: '+clipSelectedIds.size+')';};
-                const name=document.createElement('span');name.style.flex='1';name.textContent=formatTime(c.start)+' – '+formatTime(c.end)+' · '+(c.tacticalCategory||c.category)+(c.movementName?' / '+c.movementName:'')+(c.attackSubtype?' / '+c.attackSubtype:'')+(c.attackPlayers?.length?' / '+c.attackPlayers.map(p=>'#'+p.num+' '+p.name).join(', '):'')+(c.player?' · #'+c.player.num+' '+c.player.name:'')+(c.note?' · '+c.note.slice(0,170):'')+(c.shareUrl?' · QR ✓':'');
+                const name=document.createElement('span');name.style.flex='1';name.textContent=formatTime(c.start)+' – '+formatTime(c.end)+' · '+(c.tacticalCategory||c.category)+(c.movementName?' / '+c.movementName:'')+(c.motionOutcome?' · '+c.motionOutcome:'')+(c.attackSubtype?' / '+c.attackSubtype:'')+(c.attackPlayers?.length?' / '+c.attackPlayers.map(p=>'#'+p.num+' '+p.name).join(', '):'')+(c.player?' · #'+c.player.num+' '+c.player.name:'')+(c.note?' · '+c.note.slice(0,170):'')+(c.shareUrl?' · QR ✓':'');
                 const play=document.createElement('button');play.className='btn-arch-action';play.textContent='Lejátszás';play.onclick=()=>{const v=document.getElementById('clip-video');if(!v.src)return alert('Töltsd be újra a mérkőzés videóját.');if(window.kezistatTelestrator?.choose(c,false,false)===false)return;v.currentTime=c.start;v.play();const stop=()=>{if(v.currentTime>=c.end){v.pause();v.removeEventListener('timeupdate',stop);}};v.addEventListener('timeupdate',stop);};
                 const del=document.createElement('button');del.className='btn-arch-action';del.textContent='Törlés';del.onclick=()=>{if(c.sharedDriveId)return alert('A jelenet videólinkje még meg van osztva. Előbb a Videólink gombbal vond vissza a megosztást!');if(confirm('Törlöd ezt a jelenetet?')){clipClips=clipClips.filter(x=>x.id!==c.id);clipSelectedIds.delete(c.id);clipSave();clipRenderList();}};
                 const edit=document.createElement('button');edit.className='btn-arch-action';edit.textContent='Szerkesztés';edit.onclick=()=>clipEditScene(c.id);
                 const qr=document.createElement('button');qr.className='btn-arch-action btn-arch-stat';qr.textContent=c.shareUrl?'Videólink':'Videólink készítése';qr.onclick=()=>clipShareQr(c.id);
                 const draw=document.createElement('button');draw.className='btn-arch-action btn-arch-stat';draw.textContent='Rajzolás'+(window.kezistatTelestrator?.count(c)?' ('+window.kezistatTelestrator.count(c)+')':'');draw.onclick=()=>window.kezistatTelestrator?.choose(c,true,true);
-                row.append(select,name,play,draw,edit,qr,del);box.appendChild(row);
+                row.append(select,name,play);
+                if(window.KSMovement)row.append(KSMovement.button(c));
+                row.append(draw,edit,qr,del);box.appendChild(row);
             }
         }
         function clipSelectedForExport(){
@@ -8968,7 +9002,7 @@ window.addEventListener('message',async e=>{
 <script src="./telestrator.js?v=1"></script>
 <style>#ks-figure-panel[hidden]{display:none!important}#ks-figure-panel select,#ks-figure-report select{background:#f8fafc;color:#20364a;border:1px solid #cbdbe6;border-radius:8px;max-width:100%;min-height:38px}#ks-figure-report{margin:auto;width:min(1100px,96vw);max-height:90dvh;overflow:auto;background:#fff;color:#20364a;border:1px solid #d8e2eb;border-radius:16px;padding:20px}#ks-figure-report::backdrop{background:#183a5685}.ks-figure-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:15px 0}.ks-figure-filters select{padding:7px}.ks-figure-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}.ks-figure-table :is(td,th){padding:10px;text-align:left;border-bottom:1px solid #d8e2eb}.ks-figure-table th{background:#e7f4f4;color:#183a56}#ks-figure-results{overflow:auto}#ks-figure-results p{margin:8px 0;font-size:13px}</style>
 <dialog id="ks-figure-report"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="ks-figure-report-title"></h2><button class="back-btn" style="margin:0" onclick="document.getElementById('ks-figure-report').close()">Bezárás</button></div><div class="ks-figure-filters"><select id="ks-figure-team" aria-label="Csapat"></select><select id="ks-figure-defense" aria-label="Védekezés"><option value="">Minden védekezés</option><option>6:0</option><option>5:1</option><option>Egyéb</option><option>Nem jelölt</option></select><select id="ks-figure-strength" aria-label="Létszám"><option value="">Minden létszámhelyzet</option><option value="even">Azonos létszám</option><option value="advantage">Emberelőny</option><option value="disadvantage">Emberhátrány</option></select><select id="ks-figure-period" aria-label="Félidő"><option value="">Teljes mérkőzés</option><option value="1">1. félidő</option><option value="2">2. félidő</option></select><label><input id="ks-figure-variants" type="checkbox"> Változatonként</label></div><div id="ks-figure-results"></div><p style="font-size:12px;color:#53697d;margin-top:14px">Hatékonyság = gól / jelölt, lezárt támadás. A befejező játékosoknál gól / befejezés látható, nem közös játékidő.</p></dialog>
-<script src="./playbook-stat.js?v=1"></script>
+<script src="./playbook-stat.js?v=2"></script>
 <style>.pdv-shell{width:min(1200px,100%);margin:auto}.pdv-selectors{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}.pdv-selectors label{display:grid;gap:5px;flex:1;min-width:180px;color:#183a56;font-weight:650}.pdv-shell :is(select,input:not([type=checkbox]),textarea){padding:10px;border:1px solid #cbdbe6;border-radius:8px;background:#f8fafc;color:#20364a;min-width:0;font:inherit;user-select:text}.pdv-shell textarea{min-height:75px;resize:vertical}.pdv-hero{background:linear-gradient(115deg,#183a56,#087f8c);color:white;padding:24px;border-radius:16px;margin-bottom:14px}.pdv-hero p{margin-top:7px;color:#d9eef4}.pdv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px}.pdv-metric,.pdv-card{background:white;border:1px solid #d8e2eb;border-radius:12px;padding:15px;box-shadow:0 3px 14px #183a5610}.pdv-metric{display:grid;gap:6px}.pdv-metric span,.pdv-muted{font-size:13px;color:#53697d;line-height:1.5}.pdv-metric strong{font-size:24px;color:#183a56}.pdv-card{margin-bottom:14px;display:grid;gap:12px}.pdv-card h3{color:#183a56;font-size:19px}.pdv-trend{display:grid;grid-template-columns:85px 145px minmax(40px,1fr) 48px;align-items:center;gap:8px;font-size:13px}.pdv-track{height:12px;background:#e7edf3;border-radius:8px;overflow:hidden}.pdv-track div{height:100%;background:#087f8c;border-radius:8px}.pdv-form{display:grid;grid-template-columns:2fr 1fr;gap:9px}.pdv-form textarea{grid-column:1/-1}.pdv-button{border:1px solid #cbdbe6;border-radius:8px;background:#f5f8fb;color:#183a56;padding:9px 13px;font-weight:650;cursor:pointer;min-height:40px;width:fit-content}.pdv-primary{background:#087f8c;color:white;border-color:#087f8c}.pdv-goal{border-top:1px solid #d8e2eb;padding:10px 0;display:grid;gap:7px}.pdv-goal label{display:flex;align-items:center;gap:9px}.pdv-goal input{accent-color:#087f8c}@media(max-width:600px){#view-player-development{padding:12px}.pdv-trend{grid-template-columns:65px 1fr 40px}.pdv-trend span:nth-child(2){grid-column:2/4}.pdv-track{grid-column:2}.pdv-form{grid-template-columns:1fr}.pdv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
 <div id="view-player-development" class="screen"><div class="pdv-shell"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><h2 class="page-title">Játékosfejlődési központ</h2><div class="pdv-selectors"><label>Csapat<select id="pdv-team"></select></label><label>Játékos<select id="pdv-player"></select></label></div><div id="pdv-detail"></div></div></div><script src="./player-development.js?v=1"></script>
 <dialog id="analysis-drive-dialog" style="margin:auto;width:min(720px,95vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cbdbe6;border-radius:14px;background:white;color:#183a56"><h3>Google Drive · mérkőzésvideó</h3><div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button class="back-btn" style="margin:0" id="analysis-drive-back">← Mappa</button><button class="back-btn" style="margin:0" id="analysis-drive-close">Bezárás</button></div><input id="analysis-drive-search" placeholder="Keresés a mappában" style="width:100%;padding:10px;margin-bottom:10px"><p id="analysis-drive-path"></p><p id="analysis-drive-status" role="status"></p><div id="analysis-drive-list" style="display:grid;gap:6px;margin-top:12px"></div></dialog><script src="./analysis-drive.js?v=5"></script>
@@ -8993,6 +9027,10 @@ window.addEventListener('message',async e=>{
 </style><style>.ks-stat-video-link{border:0;background:#e6f4f4;color:#075d67;border-radius:5px;padding:3px 6px;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.ks-stat-video-link:hover{background:#087f8c;color:white}.ks-stat-video-all{font-size:11px}#ks-room-export-dialog{margin:auto;width:min(760px,95vw);max-height:88dvh;overflow:auto;background:white;color:#183a56;padding:20px;border:1px solid #cbdbe6;border-radius:15px}#ks-room-export-dialog::backdrop{background:#183a5685}#ks-room-export-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:15px 0}#ks-room-export-controls label{font-size:13px;display:flex;gap:6px;align-items:center}#ks-room-export-controls select{padding:7px;background:#f8fafc;color:#183a56;border:1px solid #cbdbe6;border-radius:6px}#ks-room-export-list{max-height:40dvh;overflow:auto;border:1px solid #d8e2eb;border-radius:8px}.ks-room-export-row{display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid #d8e2eb;font-size:13px}.ks-room-export-row input{accent-color:#087f8c}#ks-room-export-status{font-size:13px;line-height:1.5;margin:12px 0}</style>
 <dialog id="ks-room-export-dialog"><h2 id="ks-room-export-title">Jelenetek exportálása</h2><div id="ks-room-export-controls"><label>Esemény előtt <select id="ks-room-before"><option value="3">3 mp</option><option value="5" selected>5 mp</option><option value="8">8 mp</option><option value="10">10 mp</option><option value="15">15 mp</option></select></label><label>Esemény után <select id="ks-room-after"><option value="2">2 mp</option><option value="3" selected>3 mp</option><option value="5">5 mp</option><option value="8">8 mp</option></select></label><label><input id="ks-room-merge" type="checkbox" checked> Egybefűzött MP4</label><label><input id="ks-room-caption" type="checkbox" checked> Név és esemény felirata</label><button type="button" class="btn-arch-action" id="ks-room-all">Összes kijelölése</button><button type="button" class="btn-arch-action" id="ks-room-none">Kijelölés törlése</button></div><div id="ks-room-export-list"></div><p id="ks-room-export-status" role="status"></p><p style="font-size:12px;color:#53697d;margin:8px 0">A feldolgozás a böngészőben történik. A forrásvideó változatlan. A játékórából számolt időpontok becsültek; export előtt ellenőrizd a jeleneteket.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-stat-main" id="ks-room-export-run">MP4 letöltése</button><button type="button" class="btn-arch-action" id="ks-room-export-close">Bezárás</button></div></dialog><script src="./stat-video-export.js?v=6"></script>
     <script src="./precise-shot.js?v=4"></script>
+    <link rel="stylesheet" href="./movement-search.css?v=1">
+    <script src="./movement-search-core.js?v=1"></script>
+    <script src="./movement-index.js?v=1"></script>
+    <script src="./movement-search.js?v=1"></script>
 <style>.ks-stat-video-card{cursor:pointer;outline-offset:2px}.ks-stat-video-card:hover,.ks-stat-video-card:focus-visible{outline:2px solid #087f8c;filter:brightness(.97)}.career-mini.ks-stat-video-card b{text-decoration:underline;color:#087f8c}.career-mini.ks-stat-video-card b::after{content:" ▶";font-size:10px}</style>
 </body>
 </html>
