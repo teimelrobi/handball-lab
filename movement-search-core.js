@@ -169,6 +169,28 @@
     return kept.sort((a,b) => b.score-a.score || a.start-b.start);
   }
 
+  // Only partition the current search. A previous hit can never supply a
+  // candidate, score or mirror flag for another reference.
+  function groupMatches(ranked, known = [], suggested = []) {
+    const queue = [], more = [], previous = [];
+    let weaker = false;
+    for (let i=0; i<ranked.length; i++) {
+      const hit = ranked[i];
+      // Separating an earlier match must not promote a much weaker hit.
+      if (i && ranked[i-1].score - hit.score >= 18) weaker = true;
+      const samePassage = r => overlap(hit,r) > .5;
+      if (known.some(samePassage) ||
+          suggested.some(r => hit.score <= r.score && samePassage(r))) {
+        previous.push(hit);
+      } else if (weaker || queue.length >= 12) {
+        more.push(hit);
+      } else {
+        queue.push(hit);
+      }
+    }
+    return {queue, more, previous};
+  }
+
   // Merge near-adjacent ranges. Reuse descriptors that are already in memory.
   function missing(frames, ranges) {
     const tasks = [];
@@ -185,5 +207,5 @@
     }
     return tasks;
   }
-  return {width,height,hz,tick,luminance,describe,overlap,search,missing,vector};
+  return {width,height,hz,tick,luminance,describe,overlap,search,groupMatches,missing,vector};
 });

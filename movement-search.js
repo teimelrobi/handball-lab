@@ -63,6 +63,7 @@
       </div>
       <section id="ksm-busy" hidden>
         <h3 id="ksm-phase">A videó átvizsgálása</h3>
+        <p id="ksm-reference"></p>
         <progress id="ksm-bar" max="1" value="0"></progress>
         <p id="ksm-progress" role="status"></p>
         <p>Tartsd nyitva ezt a lapot. Az ellenőrzött példákat már mentettük. A képeket a böngésződ dolgozza fel.</p>
@@ -72,6 +73,7 @@
         <div class="ksm-line"><button id="ksm-back">← Beállítások</button><strong id="ksm-label"></strong></div>
         <p id="ksm-note"></p>
         <button id="ksm-more" hidden></button>
+        <button id="ksm-previous" hidden></button>
         <div class="ksm-split" id="ksm-compare">
           <div>
             <div class="ksm-line"><button id="ksm-view-hit">Találat</button><button id="ksm-view-seed">Minta</button><span id="ksm-view-time"></span></div>
@@ -112,6 +114,9 @@
     select.value = outcomes.includes(value) ? value : '';
   }
   let state = null;
+  // Remember only the highlighted intervals while these clips are open in the
+  // editor. The video index contains frame descriptors, never search results.
+  const highlighted = new WeakMap();
 
   function message(text,error=false) {
     ui('message').textContent = text;
@@ -127,6 +132,16 @@
     state = null;
     release(ui('sample-video')); release(ui('hit-video')); release(ui('history-video'));
     if (dlg.open) dlg.close();
+  }
+  function resetResults(s) {
+    s.controller?.abort();
+    s.controller = null;
+    s.queue = []; s.more = []; s.previous = []; s.hit = null;
+    s.complete = false; s.showPrevious = false; s.stop = false;
+    ui('queue').replaceChildren();
+    ui('compare').hidden = ui('more').hidden = ui('previous').hidden = true;
+    for (const id of ['label','note','position','score','match-note','view-time']) ui(id).textContent = '';
+    if (ui('hit-video').src) release(ui('hit-video'));
   }
   function current(s) {
     return !!s && state === s && s.user === owner() && s.project === clipProjectId &&
@@ -186,9 +201,12 @@
     if (!seeds.length || (clip && !seeds.includes(clip)))
       return alert('Ments el egy legalább 2 és legfeljebb 45 másodperces jelenetet a videóból. A meglévő jelenet időhatárait a Szerkesztés gombbal módosíthatod.');
     close(); video.pause();
+    // The toolbar follows the latest manual cut, even after an earlier study
+    // added clips of its own. A row button always wins, including for those clips.
+    const seed = clip || [...seeds].reverse().find(c=>!c.motionOrigin &&
+      (!c.motionStudy?.user || c.motionStudy.user===owner())) || seeds.at(-1);
     const s = state = {project:clipProjectId, user:owner(), source:video.src, file:clipOriginalFile,
-      duration:video.duration, seed:clip || [...seeds].reverse().find(c=>c.motionStudy?.user===owner()) || seeds.at(-1),
-      seeds, plays:[], ready:false, queue:[],
+      duration:video.duration, seed, seeds, plays:[], ready:false,
       stamp:storedStamp()};
     ui('project').textContent = $('clip-project-title').value + ' · ' + formatTime(s.duration);
     choices(ui('seed'), seeds.map((c,i) => [i,times(c)+' · '+(c.movementName || c.category || 'Jelenet')]));
@@ -216,14 +234,17 @@
     });
   }
   function select(s) {
+    resetResults(s);
     ui('history-details').open = false;
+    if (ui('history-video').src) release(ui('history-video'));
+    ui('decisions').replaceChildren();
+    ui('totals').textContent = '';
     s.seed = s.seeds[Number(ui('seed').value)];
     s.set = s.seed.motionStudy || null;
     if (s.set?.user && s.set.user !== s.user) {
       close();
       return alert('A minta másik fiókhoz tartozik. Nyisd meg a saját videóprojektedet.');
     }
-    s.queue = [];
     ui('name').value = s.set?.name || s.seed.movementName || '';
     ui('team').value = s.set?.team || s.seed.analysisTeam || '';
     results(ui('outcome'),s.set?.outcome || s.seed.motionOutcome);
@@ -317,6 +338,28 @@
     if (parts.length > 3 || parts.some((v,i)=>!/^\d+$/.test(v) || (i>0 && +v>=60))) return NaN;
     return parts.reduce((t,v)=>t*60+Number(v),0);
   }
+  function groupResults(s,ranked) {
+    const known = [], suggested = [];
+    const ids = new Set(clipClips.map(c=>c.id));
+    for (const clip of clipClips) {
+      const study = clip.motionStudy;
+      if (clip === s.seed || study?.version !== 1 || study.user !== s.user || study.video !== s.video ||
+          !Array.isArray(study.decisions) || !sameRange(study,clip) || sameRange(clip,s.seed)) continue;
+      known.push(clip);
+      for (const d of study.decisions) if (d.accepted && ids.has(d.clipId)) known.push(d);
+      const shown = highlighted.get(clip);
+      if (shown?.key !== s.key || !sameRange(shown,clip)) continue;
+      // Rejections are specific to their own reference. They can be good
+      // suggestions for a different movement, as can newly stronger matches.
+      for (const r of shown.ranges) {
+        if (!study.decisions.some(d=>core.overlap(d,r)>.35)) suggested.push(r);
+      }
+    }
+    const groups = core.groupMatches(ranked,known,suggested);
+    highlighted.set(s.seed,{key:s.key,start:s.seed.start,end:s.seed.end,
+      ranges:groups.queue.map(({start,end,score})=>({start,end,score}))});
+    return groups;
+  }
   async function run(s) {
     let start = 0, end = s.duration, ranges;
     if (ui('mode').value === 'range') {
@@ -330,22 +373,41 @@
       if (!ranges.length) throw Error('Nincs másik megfelelő mentett támadás. Válaszd a teljes videót vagy egy időszakaszt.');
     }
     saveSeed(s);
+    resetResults(s);
     const controller = s.controller = new AbortController();
+    const seed = s.seed, reference = {start:seed.start,end:seed.end};
+    const mirror = ui('mirror').checked;
+    const decisions = s.set.decisions.filter(d => !d.accepted || clipClips.some(c=>c.id===d.clipId));
+    const active = () => {
+      if (controller.signal.aborted || s.controller !== controller) return false;
+      check(s);
+      if (s.seed !== seed || !sameRange(reference,seed)) throw Error('A mintajelenet megváltozott. Indíts új keresést.');
+      return true;
+    };
+    try {
+      await findMatches(s,{controller,active,reference,decisions,ranges,start,end,mirror});
+    } catch (e) {
+      if (!controller.signal.aborted && s.controller === controller) throw e;
+    }
+  }
+  async function findMatches(s,{controller,active,reference,decisions,ranges,start,end,mirror}) {
     const signal = controller.signal;
-    s.stop = false;
     show('busy'); message('');
     ui('bar').value = 0; ui('part').disabled = true;
+    const label = s.set.team+' · '+s.set.name+' · Minta '+times(reference);
+    ui('reference').textContent = label;
     ui('phase').textContent = 'A minta előkészítése';
     ui('progress').textContent = 'A helyi mozgásadatok betöltése…';
     const frames = await index.get(s.key);
-    if (signal.aborted) return;
-    check(s);
+    if (!active()) return;
+    let sampled = false;
     const scan = (items,canStop) => {
       const t0 = performance.now();
       return index.scan({key:s.key,source:s.source,frames,ranges:items,signal,
         stop:() => canStop && s.stop,
         progress:(count,total,time) => {
-          check(s);
+          if (!active()) return;
+          sampled = true;
           ui('bar').value = count/total;
           const eta = (performance.now()-t0)/1000 * (total-count)/count;
           ui('progress').textContent = Math.floor(100*count/total) + '% · Videó ' + formatTime(time) +
@@ -353,32 +415,24 @@
           ui('part').disabled = !canStop || count < 10;
         }});
     };
-    const decisions = s.set.decisions.filter(d => !d.accepted || clipClips.some(c=>c.id===d.clipId));
-    await scan([s.seed,...decisions.filter(x=>valid(x,s.duration)).slice(-16)],false);
-    if (!core.vector(frames,s.seed)) throw Error('Kevés a látható mozgás a mintában. Válassz másik jelenetet.');
+    await scan([reference,...decisions.filter(x=>valid(x,s.duration)).slice(-16)],false);
+    if (!active()) return;
+    if (!core.vector(frames,reference)) throw Error('Kevés a látható mozgás a mintában. Válassz másik jelenetet.');
     ui('phase').textContent = 'Hasonló mozgások keresése';
     ui('bar').value = 0;
     const complete = await scan(ranges || [{start,end}],true);
-    if (signal.aborted) return;
-    check(s);
+    if (!active()) return;
     ui('progress').textContent = 'Jelenetek összehasonlítása…';
     await new Promise(resolve=>setTimeout(resolve,10));
-    if (signal.aborted) return;
-    check(s);
-    const ranked = core.search({frames,reference:s.seed,decisions,ranges,start,end,mirror:ui('mirror').checked});
-    // A wide score gap is useful for separating weaker suggestions. Make the
-    // complete ranking available without requiring hundreds of dismissals.
-    let cut = Math.min(12,ranked.length);
-    for (let i=1;i<cut;i++) {
-      if (ranked[i-1].score - ranked[i].score >= 18) { cut = i; break; }
-    }
-    s.queue = ranked.slice(0,cut);
-    s.more = ranked.slice(cut);
+    if (!active()) return;
+    const ranked = core.search({frames,reference,decisions,ranges,start,end,mirror});
+    Object.assign(s,groupResults(s,ranked));
     s.complete = complete;
-    s.controller = null;
+    s.cached = !sampled;
     show('review');
-    ui('label').textContent = s.set.team+' · '+s.set.name;
+    ui('label').textContent = label;
     review(s);
+    s.controller = null;
   }
 
   function preview(s,seed) {
@@ -392,14 +446,21 @@
   }
   function review(s) {
     ui('compare').hidden = !s.queue.length;
-    ui('more').hidden = !s.more.length;
+    ui('more').hidden = s.showPrevious || !s.more.length;
     ui('more').textContent = 'További javaslatok (' + s.more.length + ')';
-    const progress = s.complete ? 'Keresés kész' : 'Részleges keresés · a beállításoknál folytatható';
-    ui('note').textContent = progress + ' · ' + (s.queue.length ?
-      'A legjobb egyezések elöl. A már ellenőrzött jelenetek kimaradnak.' :
-      s.more.length ? 'A kiemelt javaslatok végére értél.' :
+    ui('previous').hidden = !s.showPrevious && !s.previous.length;
+    ui('previous').textContent = s.showPrevious ? '← Vissza az új találatokhoz' :
+      'Korábbi egyezések (' + s.previous.length + ')';
+    const progress = !s.complete ? 'Részleges keresés · a beállításoknál folytatható' :
+      s.cached ? 'Új összehasonlítás a már feldolgozott videón' : 'Keresés kész';
+    ui('note').textContent = progress + ' · ' + (s.showPrevious ?
+      (s.queue.length ? 'Más mintáknál is látott jelenetek a mostani minta pontszámaival.' : 'Nincs több korábbi egyezés.') :
+      s.queue.length ? 'A legjobb egyezések elöl.' :
+      s.more.length ? 'Nincs több kiemelt javaslat.' :
+      s.previous.length ? 'Csak más mintáknál is előforduló találatok maradtak.' :
         'Nincs több javaslat. Próbálhatsz másik mintát vagy hosszabb időszakaszt.');
     if (!s.queue.length) {
+      s.hit = null;
       ui('queue').replaceChildren();
       ui('hit-video').pause();
       return;
@@ -480,6 +541,7 @@
     s.queue.shift();
     s.queue = s.queue.filter(c=>core.overlap(c,r)<=.35);
     s.more = s.more.filter(c=>core.overlap(c,r)<=.35);
+    s.previous = s.previous.filter(c=>core.overlap(c,r)<=.35);
     review(s);
   }
 
@@ -610,8 +672,14 @@
     show('setup'); message('Keresés leállítva. Ugyanezzel a mintával folytathatod.');
   });
   ui('back').onclick = protect(s=>{
+    resetResults(s);
     playbook(s); show('setup'); hint(s); message('');
     playRange(ui('sample-video'),s.seed,false);
+  });
+  ui('previous').onclick = protect(s=>{
+    [s.queue,s.previous] = [s.previous,s.queue];
+    s.showPrevious = !s.showPrevious;
+    message(''); review(s);
   });
   ui('more').onclick = protect(s=>{
     const empty = !s.queue.length;

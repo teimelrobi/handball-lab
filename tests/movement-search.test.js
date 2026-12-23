@@ -70,3 +70,28 @@ test('a resumed scan visits only missing intervals and retains one preceding fra
   assert.deepEqual(core.missing(partial,[direct,reference,direct]),[[27,29],[34,35]]);
   assert.deepEqual(core.missing([], [{start:1,end:3},{start:2,end:6}]),[[3,18]]);
 });
+
+test('only freshly scored matches can appear, including in the previous group',()=>{
+  const known = [direct];
+  const suggested = [{...mirrored,score:75}, {start:40,end:44,score:92}];
+  const current = [
+    {start:8.3,end:12.3,score:85},
+    {...mirrored,score:82},
+    {start:40.3,end:44,score:79,mirrored:true},
+    {start:50,end:54,score:55}
+  ];
+  assert.deepEqual(core.groupMatches(current,known,suggested),{
+    queue:[current[1]], more:[current[3]], previous:[current[0],current[2]]
+  });
+  assert.deepEqual(core.groupMatches([],known,suggested),{queue:[], more:[], previous:[]});
+  assert.deepEqual(core.groupMatches([current[0],current[3]],known),{
+    queue:[], more:[current[3]], previous:[current[0]]
+  });
+});
+
+test('highlights still stop at 12 and every current candidate is accessible once',()=>{
+  const ranked = Array.from({length:16},(_,i)=>({start:4*i,end:4*i+4,score:80-i}));
+  const {queue,more,previous}=core.groupMatches(ranked);
+  assert.equal(queue.length,12);
+  assert.deepEqual([...queue,...more,...previous],ranked);
+});
