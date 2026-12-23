@@ -71,21 +71,21 @@ test('a resumed scan visits only missing intervals and retains one preceding fra
   assert.deepEqual(core.missing([], [{start:1,end:3},{start:2,end:6}]),[[3,18]]);
 });
 
-test('only freshly scored matches can appear, including in the previous group',()=>{
-  const known = [direct];
-  const suggested = [{...mirrored,score:75}, {start:40,end:44,score:92}];
+test('a higher new score or shifted cut cannot promote a previous passage into fresh results',()=>{
+  const seen = [direct, {...mirrored,score:75}, {start:40,end:44,score:92}];
   const current = [
-    {start:8.3,end:12.3,score:85},
+    {start:10.3,end:14.3,score:85},
     {...mirrored,score:82},
     {start:40.3,end:44,score:79,mirrored:true},
+    {start:45,end:49,score:78},
     {start:50,end:54,score:55}
   ];
-  assert.deepEqual(core.groupMatches(current,known,suggested),{
-    queue:[current[1]], more:[current[3]], previous:[current[0],current[2]]
+  assert.deepEqual(core.groupMatches(current,seen),{
+    queue:[current[3]], more:[current[4]], previous:current.slice(0,3)
   });
-  assert.deepEqual(core.groupMatches([],known,suggested),{queue:[], more:[], previous:[]});
-  assert.deepEqual(core.groupMatches([current[0],current[3]],known),{
-    queue:[], more:[current[3]], previous:[current[0]]
+  assert.deepEqual(core.groupMatches([],seen),{queue:[], more:[], previous:[]});
+  assert.deepEqual(core.groupMatches([current[0],current[4]],seen),{
+    queue:[], more:[current[4]], previous:[current[0]]
   });
 });
 
@@ -94,4 +94,25 @@ test('highlights still stop at 12 and every current candidate is accessible once
   const {queue,more,previous}=core.groupMatches(ranked);
   assert.equal(queue.length,12);
   assert.deepEqual([...queue,...more,...previous],ranked);
+});
+
+test('opposite movement sequences on the same court produce distinct highlights before any history filtering',()=>{
+  const frames = [];
+  function sequence(start,reverse,shift) {
+    for (let i=0; i<12; i++) {
+      const data = new Int8Array(200);
+      data[25] = 79; // shared background motion
+      data[10+(reverse ? 3-Math.floor(i/3) : Math.floor(i/3))] = 20;
+      data[shift ? 172 : 170] = 36; // court edge in a different position
+      frames[core.tick(start)+i+1] = {activity:1,data};
+    }
+    return {start,end:start+4};
+  }
+  const a = sequence(0,false,false), b = sequence(6,true,false);
+  const ranges = [sequence(12,false,true),sequence(18,true,true),
+    sequence(24,true,false),sequence(30,false,false)];
+  const top = reference=>core.groupMatches(core.search({frames,reference,ranges,end:34})).queue.map(c=>c.start);
+  assert.deepEqual(top(a),[30,12]);
+  assert.deepEqual(top(b),[24,18]);
+  assert.deepEqual(top(a),[30,12]);
 });
