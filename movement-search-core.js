@@ -100,14 +100,47 @@
     return active >= 3 ? v : null;
   }
 
+  // Compare how motion moves across the court in four successive phases.
+  // Removing each cell's average suppresses recurring background movement.
+  // This uses the motion band only, not the static edge map.
+  function signature(frames, range) {
+    const samples = vector(frames,range);
+    if (!samples) return null;
+    const changes = new Float32Array(4*cells);
+    let total = 0, variance = 0;
+    for (let t=0; t<samples.length; t++) {
+      if (samples[t].activity < .035) continue;
+      const offset = Math.floor(t/3)*cells;
+      for (let k=0; k<cells; k++) changes[offset+k] += samples[t].data[k];
+    }
+    for (let k=0; k<cells; k++) {
+      const avg = (changes[k]+changes[k+cells]+changes[k+2*cells]+changes[k+3*cells])/4;
+      for (let i=k; i<changes.length; i+=cells) {
+        total += changes[i]*changes[i];
+        changes[i] -= avg;
+        variance += changes[i]*changes[i];
+      }
+    }
+    const norm = Math.sqrt(variance);
+    if (norm) for (let i=0; i<changes.length; i++) changes[i] /= norm;
+    // Keep the frame score for a reference with little change across phases.
+    const weight = .35 * Math.min(1,variance / (.1*total || 1));
+    return {samples,changes,weight};
+  }
+
   function compare(a, b, mirror) {
     let sum = 0, count = 0;
-    for (let i = 0; i < a.length; i++) {
-      if (a[i].activity < .035) continue;
-      sum += similarity(a[i], b[i], mirror);
+    for (let i = 0; i < a.samples.length; i++) {
+      if (a.samples[i].activity < .035) continue;
+      sum += similarity(a.samples[i], b.samples[i], mirror);
       count++;
     }
-    return sum / (count || 1);
+    const base = sum / (count || 1);
+    if (!a.weight) return base;
+    let alignment = 0;
+    for (let i=0; i<a.changes.length; i++)
+      alignment += a.changes[i]*b.changes[mirror ? flip[i] : i];
+    return (1-a.weight)*base + a.weight*clamp(alignment,0,1);
   }
   function overlap(a, b) {
     const intersection = Math.min(a.end,b.end) - Math.max(a.start,b.start);
@@ -119,14 +152,14 @@
   };
 
   function search({frames, reference, decisions = [], ranges, start = 0, end, mirror = true}) {
-    const ref = vector(frames, reference);
+    const ref = signature(frames, reference);
     if (!ref) throw Error('A mintában kevés a látható mozgás. Válassz folyamatos játékot mutató jelenetet.');
     const ignored = [reference, ...decisions];
     const candidates = [];
     function consider(range) {
       if (range.start < start - .001 || range.end > end + .001 ||
           overlap(reference, range) > 0) return;
-      const v = vector(frames, range);
+      const v = signature(frames, range);
       if (!v) return;
       const result = scoreOf(ref, v, mirror);
       if (result.score >= .18) candidates.push({...range, ...result});
@@ -149,7 +182,7 @@
     }
     ignored.forEach(occupy);
     const examples = yes => decisions.filter(x => x.accepted === yes).slice(-8)
-      .map(x => vector(frames,x)).filter(Boolean);
+      .map(x => signature(frames,x)).filter(Boolean);
     const positive = examples(true), negative = examples(false);
     for (const c of candidates) {
       const a = tick(c.start), b = tick(c.end);
@@ -158,31 +191,28 @@
       if (duplicates > (b-a)*.22 || ignored.some(r => overlap(c,r) > .35)) continue;
       occupy(c);
       if (positive.length || negative.length) {
-        const v = vector(frames,c);
+        const v = signature(frames,c);
         const best = list => list.reduce((max,ex) => Math.max(max,scoreOf(ex,v,mirror).score),0);
         const good = best(positive), bad = best(negative);
         c.score += .35 * Math.max(0, good - c.score) - .45 * Math.max(0, bad - c.score + .08);
       }
-      c.score = clamp(Math.round(100*c.score), 0, 100);
-      if (c.score >= 18) kept.push(c);
+      if (c.score >= .18) kept.push(c);
     }
-    return kept.sort((a,b) => b.score-a.score || a.start-b.start);
+    // Keep small, meaningful score differences until the order is decided.
+    kept.sort((a,b) => b.score-a.score || a.start-b.start);
+    for (const c of kept) c.score = clamp(Math.round(100*c.score),0,100);
+    return kept;
   }
 
   // Only partition the current search. A previous hit can never supply a
   // candidate, score or mirror flag for another reference.
-  function groupMatches(ranked, known = [], suggested = []) {
+  function groupMatches(ranked, seen = []) {
     const queue = [], more = [], previous = [];
-    let weaker = false;
-    for (let i=0; i<ranked.length; i++) {
-      const hit = ranked[i];
+    for (const hit of ranked) {
       // Separating an earlier match must not promote a much weaker hit.
-      if (i && ranked[i-1].score - hit.score >= 18) weaker = true;
-      const samePassage = r => overlap(hit,r) > .5;
-      if (known.some(samePassage) ||
-          suggested.some(r => hit.score <= r.score && samePassage(r))) {
+      if (seen.some(r => overlap(hit,r) >= .35)) {
         previous.push(hit);
-      } else if (weaker || queue.length >= 12) {
+      } else if (ranked[0].score - hit.score >= 18 || queue.length >= 12) {
         more.push(hit);
       } else {
         queue.push(hit);

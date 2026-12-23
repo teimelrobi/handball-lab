@@ -21,8 +21,15 @@
     r.start >= 0 && r.end <= duration+.001 && r.end - r.start >= 1.99 && r.end-r.start <= 45.01;
   const sameRange = (x,y) => Math.abs(x.start-y.start)<.002 && Math.abs(x.end-y.end)<.002;
   const norm = n => String(n || '').trim().toLocaleLowerCase('hu-HU');
-  const outcomes = ['', 'Gól', 'Védés', 'Kapufa', 'Mellé / fölé', 'Sánc', 'Labdavesztés', 'Kiharcolt 7 m', 'Folytatás'];
-  const finalOutcome = outcome => outcomes.slice(1,7).includes(outcome);
+  const finished = ['Gól', 'Védés', 'Kapufa', 'Mellé / fölé', 'Sánc', 'Labdavesztés'];
+  const otherOutcomes = ['Fault', 'Nincs helyzet'];
+  const outcomes = ['', ...finished, 'Kiharcolt 7 m', ...otherOutcomes, 'Folytatás'];
+  const percentNote = 'A gólok arányát csak a lövéssel vagy labdavesztéssel lezárt jelenetekből számoljuk.';
+  function outcomeFor(clip) {
+    const study = clip?.motionStudy;
+    if (study?.user === owner() && sameRange(clip,study)) return study.outcome ?? '';
+    return clip?.motionOutcome ?? '';
+  }
   const dlg = el('dialog','ksm');
   dlg.id = 'ksm-dialog';
   dlg.setAttribute('aria-labelledby','ksm-heading');
@@ -114,9 +121,31 @@
     select.value = outcomes.includes(value) ? value : '';
   }
   let state = null;
-  // Remember only the highlighted intervals while these clips are open in the
-  // editor. The video index contains frame descriptors, never search results.
-  const highlighted = new WeakMap();
+  // Keep the intervals actually listed in this tab, not candidates or scores.
+  // Clip objects are recreated when a saved project is opened or edited.
+  const shownBySeed = new Map();
+  function shownFor(s,clip) {
+    const key = 'ks-motion-shown:' + JSON.stringify([s.key,clip.id,clip.start,clip.end]);
+    if (!shownBySeed.has(key)) {
+      let ranges = [];
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(key) || '[]');
+        ranges = saved.filter(r=>valid(r,s.duration));
+      } catch {} // The in-memory list also works without session storage.
+      shownBySeed.set(key,{key,ranges});
+    }
+    return shownBySeed.get(key);
+  }
+  function rememberShown(s,rows) {
+    const {key,ranges} = shownFor(s,s.seed);
+    const before = ranges.length;
+    for (const {start,end} of rows) {
+      if (!ranges.some(r=>r.start===start && r.end===end)) ranges.push({start,end});
+    }
+    if (ranges.length !== before) {
+      try { sessionStorage.setItem(key,JSON.stringify(ranges)); } catch {}
+    }
+  }
 
   function message(text,error=false) {
     ui('message').textContent = text;
@@ -247,7 +276,7 @@
     }
     ui('name').value = s.set?.name || s.seed.movementName || '';
     ui('team').value = s.set?.team || s.seed.analysisTeam || '';
-    results(ui('outcome'),s.set?.outcome || s.seed.motionOutcome);
+    results(ui('outcome'),outcomeFor(s.seed));
     playbook(s);
     show('setup'); history(s); hint(s);
     validateStudy(s);
@@ -339,26 +368,18 @@
     return parts.reduce((t,v)=>t*60+Number(v),0);
   }
   function groupResults(s,ranked) {
-    const known = [], suggested = [];
+    const seen = [];
     const ids = new Set(clipClips.map(c=>c.id));
     for (const clip of clipClips) {
       const study = clip.motionStudy;
       if (clip === s.seed || study?.version !== 1 || study.user !== s.user || study.video !== s.video ||
           !Array.isArray(study.decisions) || !sameRange(study,clip) || sameRange(clip,s.seed)) continue;
-      known.push(clip);
-      for (const d of study.decisions) if (d.accepted && ids.has(d.clipId)) known.push(d);
-      const shown = highlighted.get(clip);
-      if (shown?.key !== s.key || !sameRange(shown,clip)) continue;
-      // Rejections are specific to their own reference. They can be good
-      // suggestions for a different movement, as can newly stronger matches.
-      for (const r of shown.ranges) {
-        if (!study.decisions.some(d=>core.overlap(d,r)>.35)) suggested.push(r);
-      }
+      seen.push(clip,...shownFor(s,clip).ranges);
+      // Other studies' decisions affect visibility only. A rejection for A
+      // remains reviewable with B's own score in the previous matches view.
+      for (const d of study.decisions) if (!d.accepted || ids.has(d.clipId)) seen.push(d);
     }
-    const groups = core.groupMatches(ranked,known,suggested);
-    highlighted.set(s.seed,{key:s.key,start:s.seed.start,end:s.seed.end,
-      ranges:groups.queue.map(({start,end,score})=>({start,end,score}))});
-    return groups;
+    return core.groupMatches(ranked,seen);
   }
   async function run(s) {
     let start = 0, end = s.duration, ranges;
@@ -473,7 +494,7 @@
     ui('trimming').open = window.innerWidth>780;
     ui('match-note').textContent = existing ? 'Már mentett jelenet · ' + (existing.movementName || existing.category) +
       '. Az eredeti címkék megmaradnak.' : 'Elfogadáskor a jelenet a Videóvágóba is bekerül.';
-    results(ui('hit-result'),existing?.motionOutcome);
+    results(ui('hit-result'),outcomeFor(existing));
     renderQueue(s);
     preview(s,false);
     if (window.innerWidth<=780) dlg.scrollTop = 0;
@@ -481,7 +502,9 @@
   function renderQueue(s) {
     const q = ui('queue'); q.replaceChildren();
     q.append(el('strong','',s.queue.length+' hátralévő javaslat'));
-    for (const row of s.queue.slice(0,30)) {
+    const listed = s.queue.slice(0,30);
+    if (!s.showPrevious) rememberShown(s,listed);
+    for (const row of listed) {
       const b = makeButton(times(row)+' · '+row.score+' pont'+(row.mirrored?' · tükör':''),protect(st=>{
         const i = st.queue.indexOf(row);
         if (i<0) return;
@@ -571,11 +594,18 @@
     message('Befejezés mentve.');
   }
   function totals(entries) {
-    const ended = entries.filter(d=>finalOutcome(d.outcome));
+    const ended = entries.filter(d=>finished.includes(d.outcome));
     const goals = ended.filter(d=>d.outcome==='Gól').length;
-    return goals+' gól / '+ended.length+' lezárt jelenet' +
-      (ended.length ? ' · '+(100*goals/ended.length).toLocaleString('hu-HU',{maximumFractionDigits:1})+'%' : '') +
-      (entries.length>ended.length ? ' · '+(entries.length-ended.length)+' további példa' : '');
+    const parts = [goals+' gól / '+ended.length+' lezárt jelenet'];
+    if (ended.length) parts.push((100*goals/ended.length).toLocaleString('hu-HU',{maximumFractionDigits:1})+'%');
+    let remaining = entries.length-ended.length;
+    for (const outcome of otherOutcomes) {
+      const count = entries.filter(d=>d.outcome===outcome).length;
+      if (count) parts.push(outcome+' ('+count+')');
+      remaining -= count;
+    }
+    if (remaining) parts.push(remaining+' további példa');
+    return parts.join(' · ');
   }
   function history(s) {
     const section = ui('history');
@@ -588,7 +618,7 @@
     ui('totals').textContent = 'Mintával együtt · ' + totals([set,...examples]) +
       ' · '+set.decisions.filter(d=>!d.accepted).length+' elutasítva';
     rows.replaceChildren();
-    rows.append(el('p','','A 7 m-es kiharcolása, a folytatás és az ismeretlen eredmény kimarad a százalékból.'));
+    rows.append(el('p','',percentNote));
     for (const d of [...set.decisions].reverse()) {
       const row = el('div','ksm-line');
       const watch = makeButton('▶ '+times(d),protect(st=>{
@@ -642,7 +672,7 @@
     if (!groups.size) return;
     const details = el('details','ksm-report');
     details.append(el('summary','','Mozgáskereső · ellenőrzött videójelenetek ('+groups.size+')'));
-    details.append(el('p','','Az ezen az eszközön elérhető videóprojektek példái a mintával együtt. A mérkőzésstatisztika külön számol. A 7 m-es kiharcolása, a folytatás és az ismeretlen eredmény kimarad a százalékból.'));
+    details.append(el('p','','Az ezen az eszközön elérhető videóprojektek példái a mintával együtt. A mérkőzésstatisztika külön számol. '+percentNote));
     for (const g of groups.values()) {
       const row = el('div','');
       row.append(el('strong','',g.title),el('span','',totals([...g.records.values()])));
@@ -703,5 +733,5 @@
   function authChanged() {
     if (state && state.user !== owner()) close();
   }
-  window.KSMovement = {button,open,close,report,authChanged};
+  window.KSMovement = {button,open,close,report,authChanged,outcomeFor};
 })();
