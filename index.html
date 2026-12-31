@@ -12,6 +12,7 @@
     <meta name="apple-mobile-web-app-title" content="Handball Lab">
     <link rel="manifest" href="/handball-lab/manifest.webmanifest?v=5">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <script src="./motion-library-core.js?v=1"></script>
     <title>HANDBALL LAB</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -935,7 +936,7 @@
             </div>
 
             <div id="running-projects-panel" style="display:none;width:min(100%,980px);max-height:58vh;overflow:auto;padding:16px;border:1px solid var(--border-color);border-radius:12px;background:var(--modal-bg);margin-bottom:16px"><h3 style="margin:0 0 12px;color:var(--green-accent)">Futó projektek</h3><div id="running-projects-list"></div><button class="back-btn" onclick="document.getElementById('running-projects-panel').style.display='none'">Bezárás</button></div>
-            <div class="ks-section-title"><h2>Edzői eszközök</h2><small>Válassz modult a munkához</small></div><div class="menu-grid"><div class="menu-card ks-stat" onclick="KSDevelopment.open()"><i class="fas fa-user-chart"></i><h3>Játékosfejlődési központ</h3><p>Egyéni teljesítmény, jelenlét, videók és célok</p></div><div class="menu-card ks-tactics" onclick="KSFigure.report(false)"><i class="fas fa-chart-bar"></i><h3>Figurák eredményessége</h3><p>Playbook és mérkőzésstatisztika</p></div><div class="menu-card ks-stat" onclick="kezistatOpenMatchCenter()"><i class="fas fa-th-large"></i><h3>Mérkőzésközpont</h3><p>Statisztika, videók és jegyzetek mérkőzésenként</p></div><div class="menu-card" onclick="showRunningProjects()"><i class="fas fa-folder-open"></i><h3>Futó projektek</h3><p>Félbehagyott mérkőzések folytatása vagy törlése</p></div>
+            <div class="ks-section-title"><h2>Edzői eszközök</h2><small>Válassz modult a munkához</small></div><div class="menu-grid"><div class="menu-card ks-stat" onclick="KSDevelopment.open()"><i class="fas fa-user-chart"></i><h3>Játékosfejlődési központ</h3><p>Egyéni teljesítmény, jelenlét, videók és célok</p></div><div class="menu-card ks-tactics" onclick="KSMotionLibrary.open()"><i class="fas fa-chart-bar"></i><h3>Mozgástár</h3><p>Figurák eredményessége az összes meccsen</p></div><div class="menu-card ks-stat" onclick="kezistatOpenMatchCenter()"><i class="fas fa-th-large"></i><h3>Mérkőzésközpont</h3><p>Statisztika, videók és jegyzetek mérkőzésenként</p></div><div class="menu-card" onclick="showRunningProjects()"><i class="fas fa-folder-open"></i><h3>Futó projektek</h3><p>Félbehagyott mérkőzések folytatása vagy törlése</p></div>
                 <div class="menu-card" onclick="startSetup(false)">
                     <i class="fas fa-play-circle"></i>
                     <h3>Új mérkőzés (Élő)</h3>
@@ -1115,7 +1116,7 @@
     </div>
 
     <!-- 3. MKSZ IMPORT KÉPERNYŐ -->
-    <div class="screen" id="view-clip-projects" style="padding:20px;overflow-y:auto"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:12px 0 20px"><div><h2 class="page-title" style="margin:0 0 5px">Videóarchívum</h2><p style="color:var(--text-muted);font-size:13px;margin:0">Csapatok, mérkőzések és mentett jelenetek</p></div><button class="btn-arch-action btn-arch-stat" onclick="clipNewProject()" style="width:auto!important;flex:0 0 auto!important;display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;font-size:13px;border-radius:9px;white-space:nowrap">+ Új videóelemzés</button></div><div id="clip-team-tabs" style="display:grid;gap:12px;margin:16px 0"></div><div id="clip-team-library" style="display:none;border:1px solid var(--border-color);border-radius:10px;padding:14px;margin:12px 0"><h3 id="clip-team-heading"></h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><select id="clip-team-category" class="team-select" onchange="clipRenderTeamLibrary()"><option value="">Minden kategória</option></select><select id="clip-team-player" class="team-select" onchange="clipRenderTeamLibrary()"><option value="">Minden játékos</option></select><input id="clip-team-search" placeholder="Játékos, mezszám, mozgás, figura, megjegyzés..." oninput="clipRenderTeamLibrary()" style="padding:9px"></div><div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0">
+    <div class="screen" id="view-clip-projects" style="padding:20px;overflow-y:auto"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:12px 0 20px"><div><h2 class="page-title" style="margin:0 0 5px">Videóarchívum</h2><p style="color:var(--text-muted);font-size:13px;margin:0">Csapatok, mérkőzések és mentett jelenetek</p></div><button type="button" class="ml-entry" onclick="KSMotionLibrary.open('clips')"><i class="fas fa-chart-bar"></i> Mozgástár</button><button class="btn-arch-action btn-arch-stat" onclick="clipNewProject()" style="width:auto!important;flex:0 0 auto!important;display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;font-size:13px;border-radius:9px;white-space:nowrap">+ Új videóelemzés</button></div><div id="clip-team-tabs" style="display:grid;gap:12px;margin:16px 0"></div><div id="clip-team-library" style="display:none;border:1px solid var(--border-color);border-radius:10px;padding:14px;margin:12px 0"><h3 id="clip-team-heading"></h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><select id="clip-team-category" class="team-select" onchange="clipRenderTeamLibrary()"><option value="">Minden kategória</option></select><select id="clip-team-player" class="team-select" onchange="clipRenderTeamLibrary()"><option value="">Minden játékos</option></select><input id="clip-team-search" placeholder="Játékos, mezszám, mozgás, figura, megjegyzés..." oninput="clipRenderTeamLibrary()" style="padding:9px"></div><div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0">
 <button class="btn-arch-action" onclick="clipTeamSelectVisible(true)">Szűrt jelenetek kijelölése</button>
 <button class="btn-arch-action" onclick="clipTeamSelectVisible(false)">Kijelölés törlése</button>
 <button class="btn-arch-action btn-arch-stat" onclick="clipTeamExportMp4()">Kijelöltek összefűzése egy MP4-be</button>
@@ -1300,9 +1301,9 @@ KOVÁCS DÁVID MÁTÉ
     <!-- 4. ARCHÍVUM -->
     <div class="screen" id="view-archive">
         <button class="back-btn" onclick="showScreen('view-home')"><i class="fas fa-arrow-left"></i> Vissza a Főmenübe</button>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 30px; max-width: 1400px; margin-left: auto; margin-right: auto; width: 100%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 30px; max-width: 1400px; margin-left: auto; margin-right: auto; width: 100%; gap:10px; flex-wrap:wrap">
             <h2 class="page-title" style="margin:0;"><i class="fas fa-history"></i> Korábbi Mérkőzések</h2>
-            <button class="btn-project" onclick="exportProject()" style="background:#3498db; color:#fff; border:none; padding:10px 20px; border-radius:8px; font-weight:bold; cursor:pointer;"><i class="fas fa-save"></i> Teljes Adatbázis Kimentése</button>
+            <button type="button" class="ml-entry" onclick="KSMotionLibrary.open('archive')"><i class="fas fa-chart-bar"></i> Mozgástár</button><button class="btn-project" onclick="exportProject()" style="background:#3498db; color:#fff; border:none; padding:10px 20px; border-radius:8px; font-weight:bold; cursor:pointer;"><i class="fas fa-save"></i> Teljes Adatbázis Kimentése</button>
         </div>
         <div class="archive-grid" id="archive-grid-container"></div>
     </div>
@@ -1982,6 +1983,7 @@ KOVÁCS DÁVID MÁTÉ
             window.kezistatShotLabAuthChanged?.();
             window.kezistatMatchCenterAuthChanged?.();
             window.KSMovement?.authChanged();
+            window.KSMotionLibrary?.authChanged();
             updateLoginGate();
             const pill = document.getElementById('cloud-status-pill');
             const home = document.getElementById('home-cloud-status');
@@ -2216,7 +2218,10 @@ KOVÁCS DÁVID MÁTÉ
             if(showMessage) setCloudMessage('cloud-sync-message','Mentés a felhőbe…');
             try {
                 // Always retain server-side locked matches, even when a stale browser cache syncs.
+                const uid=cloudUser.id;
                 const remote=await fetchCloudState();
+                if(cloudUser?.id!==uid)return false;
+                mergeMovementLog(remote?.data);
                 const releaseIds=new Set((db.matches||[]).filter(m=>m.lockReleaseRequested===true&&m.locked===false).map(m=>String(m.id)));
                 const protectedMatches=(remote?.data?.matches||[]).filter(m=>m?.locked&&!releaseIds.has(String(m.id)));
                 const protectedIds=new Set(protectedMatches.map(m=>String(m.id)));
@@ -2294,8 +2299,16 @@ KOVÁCS DÁVID MÁTÉ
             const { data, error } = await cloudClient.from('handball_state').select('data,live_state,updated_at,client_updated_at').eq('user_id',cloudUser.id).maybeSingle();
             if(error) throw error; return data;
         }
+        // Keep coach annotations independent of protected match and clip records.
+        function mergeMovementLog(other) {
+            const log=window.KSMotionData?.mergeLog(cloudUser?.id,db.motionLibrary,other?.motionLibrary);
+            if(log) db.motionLibrary=log;
+            else if(window.KSMotionData) delete db.motionLibrary;
+        }
         async function applyCloudState(row) {
-            if(!row?.data) return false; db=row.data; normalizeDatabase(); saveDB({skipCloud:true});
+            if(!row?.data) return false;
+            const prev=db;
+            db=row.data; mergeMovementLog(prev); normalizeDatabase(); saveDB({skipCloud:true});
             if(row.live_state) localStorage.setItem('live_match_state',JSON.stringify(row.live_state)); else localStorage.removeItem('live_match_state');
             localStorage.setItem('handball_db_updated_at',row.client_updated_at||row.updated_at||new Date().toISOString());
             populateTeamSelectors(); updateCloudUI('Felhőadatok betöltve.');
@@ -2352,8 +2365,11 @@ KOVÁCS DÁVID MÁTÉ
             try {
                 // The normalized cloud tables are the authoritative roster source.
                 // Pull them first so a stale two-team phone cache can never overwrite MKSZ rosters.
+                const uid=cloudUser.id;
                 const rosterLoaded = await fetchOfficialRosterFromNormalizedTables();
                 const row = await fetchCloudState();
+                if(cloudUser?.id!==uid)return;
+                mergeMovementLog(row?.data);
 
                 if(rosterLoaded) {
                     const localMatches=Array.isArray(db.matches)?db.matches:[];
@@ -7266,7 +7282,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
         function clipLocalProjects(){try{return JSON.parse(localStorage.getItem(CLIP_PROJECTS_KEY)||'[]')}catch(e){return []}}
         function clipSave(verifyLocal=false){
             if(!clipProjectId)return;
-            const p={id:clipProjectId,title:document.getElementById('clip-project-title').value.trim()||'Új videóelemzés',match:clipMatch,clips:clipClips,videoName:clipOriginalFile?.name||clipProjectVideoName,driveFileId:clipProjectDriveFileId||undefined,ageGroup:clipCurrentAgeGroup(),selectedSides:{home:document.getElementById('clip-home').checked,away:document.getElementById('clip-away').checked},updatedAt:new Date().toISOString()};
+            const p={id:clipProjectId,owner:cloudUser?.id||'local',title:document.getElementById('clip-project-title').value.trim()||'Új videóelemzés',match:clipMatch,clips:clipClips,videoName:clipOriginalFile?.name||clipProjectVideoName,driveFileId:clipProjectDriveFileId||undefined,ageGroup:clipCurrentAgeGroup(),selectedSides:{home:document.getElementById('clip-home').checked,away:document.getElementById('clip-away').checked},updatedAt:new Date().toISOString()};
             try{
                 const list=JSON.parse(localStorage.getItem(CLIP_PROJECTS_KEY)||'[]').filter(x=>x.id!==p.id);
                 list.push(p);
@@ -7281,7 +7297,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
             // A review can generate several saves in quick succession. Keep the
             // latest snapshot per project, and serialize in-flight writes.
             const key=uid+'|'+p.id;
-            const record={id:p.id,user_id:uid,title:p.title,match_data:{...(p.match||{}),_clipSelectedSides:p.selectedSides},clips:p.clips,video_name:p.videoName,updated_at:p.updatedAt};
+            const record={id:p.id,user_id:uid,title:p.title,match_data:{...(p.match||{}),_clipSelectedSides:p.selectedSides,_clipAgeGroup:p.ageGroup,_clipDriveFileId:p.driveFileId||null},clips:p.clips,video_name:p.videoName,updated_at:p.updatedAt};
             const snapshot=JSON.parse(JSON.stringify(record));
             clearTimeout(clipSaveTimers.get(key));
             clipSaveTimers.set(key,setTimeout(()=>{
@@ -7307,7 +7323,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
                 const {data,error}=await cloudClient.from('video_clip_projects').select('id,title,match_data,clips,video_name,updated_at').order('updated_at',{ascending:false});
                 if(error)box.textContent='Felhőhiba: '+error.message;
                 else for(const p of data||[]){
-                    const cloud={id:p.id,title:p.title,match:p.match_data,clips:p.clips,videoName:p.video_name,selectedSides:p.match_data?._clipSelectedSides,updatedAt:p.updated_at};
+                    const cloud={id:p.id,title:p.title,match:p.match_data,clips:p.clips,videoName:p.video_name,selectedSides:p.match_data?._clipSelectedSides,ageGroup:p.match_data?._clipAgeGroup,driveFileId:p.match_data?._clipDriveFileId,updatedAt:p.updated_at};
                     if(!merged.has(p.id)||new Date(cloud.updatedAt)>new Date(merged.get(p.id).updatedAt))merged.set(p.id,cloud);
                 }
             }
@@ -8286,7 +8302,7 @@ function openVideoRoom(matchId=null, filterSpec=null, returnToStats=false) {
                                 project.updatedAt=new Date().toISOString();completed++;
                                 const locals=clipLocalProjects().filter(x=>x.id!==project.id);locals.push(project);localStorage.setItem(CLIP_PROJECTS_KEY,JSON.stringify(locals));
                                 if(cloudClient&&cloudUser){
-                                    const {error}=await cloudClient.from('video_clip_projects').upsert({id:project.id,user_id:cloudUser.id,title:project.title,match_data:{...(project.match||{}),_clipSelectedSides:project.selectedSides},clips:project.clips,video_name:project.videoName||'',updated_at:project.updatedAt},{onConflict:'id'});
+                                    const {error}=await cloudClient.from('video_clip_projects').upsert({id:project.id,user_id:cloudUser.id,title:project.title,match_data:{...(project.match||{}),_clipSelectedSides:project.selectedSides,_clipAgeGroup:project.ageGroup,_clipDriveFileId:project.driveFileId||null},clips:project.clips,video_name:project.videoName||'',updated_at:project.updatedAt},{onConflict:'id'});
                                     if(error)failures.push(project.title+': felhőmentés sikertelen ('+error.message+')');
                                 }
                             }catch(e){failures.push(project.title+' · '+c.id+': '+(e.message||e));}
@@ -8998,7 +9014,7 @@ window.addEventListener('message',async e=>{
 <link rel="stylesheet" href="./match-center.css?v=1">
     <link rel="stylesheet" href="./archive-list.css?v=2">
     <link rel="stylesheet" href="./precise-shot.css?v=4">
-<script src="./match-center.js?v=1"></script>
+<script src="./match-center.js?v=2"></script>
     <script src="./archive-list.js?v=3"></script>
 <link rel="stylesheet" href="./telestrator.css?v=1">
 <script src="./telestrator.js?v=1"></script>
@@ -9007,7 +9023,7 @@ window.addEventListener('message',async e=>{
 <script src="./playbook-stat.js?v=2"></script>
 <style>.pdv-shell{width:min(1200px,100%);margin:auto}.pdv-selectors{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}.pdv-selectors label{display:grid;gap:5px;flex:1;min-width:180px;color:#183a56;font-weight:650}.pdv-shell :is(select,input:not([type=checkbox]),textarea){padding:10px;border:1px solid #cbdbe6;border-radius:8px;background:#f8fafc;color:#20364a;min-width:0;font:inherit;user-select:text}.pdv-shell textarea{min-height:75px;resize:vertical}.pdv-hero{background:linear-gradient(115deg,#183a56,#087f8c);color:white;padding:24px;border-radius:16px;margin-bottom:14px}.pdv-hero p{margin-top:7px;color:#d9eef4}.pdv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px}.pdv-metric,.pdv-card{background:white;border:1px solid #d8e2eb;border-radius:12px;padding:15px;box-shadow:0 3px 14px #183a5610}.pdv-metric{display:grid;gap:6px}.pdv-metric span,.pdv-muted{font-size:13px;color:#53697d;line-height:1.5}.pdv-metric strong{font-size:24px;color:#183a56}.pdv-card{margin-bottom:14px;display:grid;gap:12px}.pdv-card h3{color:#183a56;font-size:19px}.pdv-trend{display:grid;grid-template-columns:85px 145px minmax(40px,1fr) 48px;align-items:center;gap:8px;font-size:13px}.pdv-track{height:12px;background:#e7edf3;border-radius:8px;overflow:hidden}.pdv-track div{height:100%;background:#087f8c;border-radius:8px}.pdv-form{display:grid;grid-template-columns:2fr 1fr;gap:9px}.pdv-form textarea{grid-column:1/-1}.pdv-button{border:1px solid #cbdbe6;border-radius:8px;background:#f5f8fb;color:#183a56;padding:9px 13px;font-weight:650;cursor:pointer;min-height:40px;width:fit-content}.pdv-primary{background:#087f8c;color:white;border-color:#087f8c}.pdv-goal{border-top:1px solid #d8e2eb;padding:10px 0;display:grid;gap:7px}.pdv-goal label{display:flex;align-items:center;gap:9px}.pdv-goal input{accent-color:#087f8c}@media(max-width:600px){#view-player-development{padding:12px}.pdv-trend{grid-template-columns:65px 1fr 40px}.pdv-trend span:nth-child(2){grid-column:2/4}.pdv-track{grid-column:2}.pdv-form{grid-template-columns:1fr}.pdv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
 <div id="view-player-development" class="screen"><div class="pdv-shell"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><h2 class="page-title">Játékosfejlődési központ</h2><div class="pdv-selectors"><label>Csapat<select id="pdv-team"></select></label><label>Játékos<select id="pdv-player"></select></label></div><div id="pdv-detail"></div></div></div><script src="./player-development.js?v=1"></script>
-<dialog id="analysis-drive-dialog" style="margin:auto;width:min(720px,95vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cbdbe6;border-radius:14px;background:white;color:#183a56"><h3>Google Drive · mérkőzésvideó</h3><div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button class="back-btn" style="margin:0" id="analysis-drive-back">← Mappa</button><button class="back-btn" style="margin:0" id="analysis-drive-close">Bezárás</button></div><input id="analysis-drive-search" placeholder="Keresés a mappában" style="width:100%;padding:10px;margin-bottom:10px"><p id="analysis-drive-path"></p><p id="analysis-drive-status" role="status"></p><div id="analysis-drive-list" style="display:grid;gap:6px;margin-top:12px"></div></dialog><script src="./analysis-drive.js?v=5"></script>
+<dialog id="analysis-drive-dialog" style="margin:auto;width:min(720px,95vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cbdbe6;border-radius:14px;background:white;color:#183a56"><h3>Google Drive · mérkőzésvideó</h3><div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button class="back-btn" style="margin:0" id="analysis-drive-back">← Mappa</button><button class="back-btn" style="margin:0" id="analysis-drive-close">Bezárás</button></div><input id="analysis-drive-search" placeholder="Keresés a mappában" style="width:100%;padding:10px;margin-bottom:10px"><p id="analysis-drive-path"></p><p id="analysis-drive-status" role="status"></p><div id="analysis-drive-list" style="display:grid;gap:6px;margin-top:12px"></div></dialog><script src="./analysis-drive.js?v=6"></script>
 <style>
 #vr-drawing-tools{display:none!important}
 #view-video-room.vr-drawing #vr-workspace{display:grid!important;grid-template-columns:190px minmax(0,1fr) minmax(245px,23%);gap:10px;padding:10px;min-height:0}
@@ -9033,6 +9049,8 @@ window.addEventListener('message',async e=>{
     <script src="./movement-search-core.js?v=3"></script>
     <script src="./movement-index.js?v=1"></script>
     <script src="./movement-search.js?v=3"></script>
+    <link rel="stylesheet" href="./motion-library.css?v=1">
+    <script src="./motion-library.js?v=1"></script>
 <style>.ks-stat-video-card{cursor:pointer;outline-offset:2px}.ks-stat-video-card:hover,.ks-stat-video-card:focus-visible{outline:2px solid #087f8c;filter:brightness(.97)}.career-mini.ks-stat-video-card b{text-decoration:underline;color:#087f8c}.career-mini.ks-stat-video-card b::after{content:" ▶";font-size:10px}</style>
 </body>
 </html>

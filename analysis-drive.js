@@ -92,5 +92,16 @@ else{progress.textContent='Online lejátszó kapcsolódik…';const url=await st
 if(n!==seq||!valid(k,m,u))return;out.textContent=(full?'Drive-videó betöltve: ':'Online Drive-videó: ')+source.name+(manual?' · felhőben mentve':' · mentett hivatkozás');if(dialog.open)dialog.close();}catch(e){if(n===seq&&valid(k,m,u)){progress.textContent='Videóbetöltési hiba: '+e.message;out.textContent='Videóbetöltési hiba: '+e.message;if(k==='room'&&currentVideoFilter?.careerPlaylist)window.KSStatVideo?.queueFail(e.message);}}finally{busy=false;if(dialog.open)render();}}
 async function restore(k,manual=false,full=false){const m=match(k),u=user(),n=++seq;if(!m)return;const out=output(k);out.textContent='Mentett videó keresése a felhőben…';try{const source=await lookup(m);if(n!==seq||!valid(k,m,u))return;if(!source?.id){if(k==='room'&&!manual){if(currentVideoFilter?.careerPlaylist){out.textContent='Nincs mentett Drive-hivatkozás. Válassz videót a Drive-ból.';window.KSStatVideo?.queueFail('Nincs hozzárendelt Drive-videó');return;}roomRestoreVideo(m);return;}out.textContent='Nincs mentett Drive-hivatkozás. Válassz videót a Drive-ból.';return;}return attach(k,source,manual,full);}catch(e){if(n===seq&&valid(k,m,u)){out.textContent='Videókapcsolat betöltési hiba: '+e.message;if(k==='room'&&currentVideoFilter?.careerPlaylist)window.KSStatVideo?.queueFail(e.message);}}}
 $('analysis-drive-search').oninput=render;$('analysis-drive-back').onclick=()=>{if(!busy&&trail.length>1){trail.pop();browse();}};$('analysis-drive-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{seq++;});
-window.KSAnalysisDrive={open,restore,archiveLink,downloadSource,streamSource,carryRoom,forget,clearStreams,reference:ref,releaseLive,trackLive:url=>{liveUrl=url;},clearLive,invalidate:()=>{seq++;}};
+// Review has its own video element. It never replaces the live/room stream or stores a token.
+async function reviewStream(match,project) {
+ const uid=user();
+ if(!isDriveAuthorized()&&!await clipEnsureDriveAccess())return null;
+ if(user()!==uid)return null;
+ const source=project?.driveFileId?{id:project.driveFileId,name:project.videoName}:
+   project?await clipDriveFind(project.id):await lookup(match)||await clipDriveFind(roomVideoId(match));
+ if(!source?.id||user()!==uid)return null;
+ const url=await streamURL(source);
+ return {url,release(){streams.delete(url.split('/').pop());}};
+}
+window.KSAnalysisDrive={open,restore,reviewStream,archiveLink,downloadSource,streamSource,carryRoom,forget,clearStreams,reference:ref,releaseLive,trackLive:url=>{liveUrl=url;},clearLive,invalidate:()=>{seq++;}};
 })();
