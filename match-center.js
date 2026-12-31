@@ -103,6 +103,13 @@ async function open(id){
  if(!active()||token!==generation)return;loading=false;rebuild();if(!rows.some(r=>r.key===selected))selected=rows[0]?.key||'';renderList();renderDetail();
 }
 window.kezistatOpenMatchCenter=open;
+window.kezistatLinkedMatches=projects=>{
+ const links=new Map();
+ for(const row of buildRows(matches(),projects,readLocal().links)){
+  if(row.match)for(const project of row.projects)links.set(project.id,row.match);
+ }
+ return links;
+};
 window.kezistatMatchCenterAuthChanged=()=>{if(owner&&owner!==user()){generation++;rows=[];projects=[];drafts.clear();selected='';owner='';$('mc-list')?.replaceChildren();$('mc-detail')?.replaceChildren();if($('view-match-center')?.classList.contains('active'))showScreen('view-home');}};
 window.kezistatRefreshMatchCenter=()=>{if(active()&&!loading){rebuild();renderList();renderDetail();}};
 $('mc-search').oninput=e=>{query=e.target.value;renderList();};
