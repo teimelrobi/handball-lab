@@ -38,6 +38,10 @@ dialog.innerHTML=`
  <div id="study-tools" class="class-toolbar"></div>
  <div class="study-stage">
   <canvas id="study-canvas" width="1200" height="720" aria-label="Taktikai animáció"></canvas>
+  <div id="study-kit-tools" hidden>
+   <label><input id="study-arrows" type="checkbox" checked> Nyilak</label>
+   <span id="study-legend"><span>Futás</span><span>Passz</span><span>Lövés</span></span>
+  </div>
   <div class="class-top"><span id="study-step"></span><span id="study-pos"></span></div>
   <input type="range" min="0" max="1000" value="0" id="study-seek" aria-label="Lejátszás időpontja">
   <div id="study-controls" class="class-toolbar">
@@ -53,6 +57,18 @@ dialog.innerHTML=`
  </div>`;
 document.body.append(dialog);
 let current=null,raf=0,t=0,last=null,index=0,mode='learn',answers=[],limit=0;
+const view=select([['board','Taktikai rajz'],['kit','Mezes animáció']],'board','Nézet');
+function settings(){
+  return {view:view.value,arrows:$('study-arrows').checked,speed:$('study-speed').value};
+}
+function setLayout(){
+  const kit=mode==='learn'&&view.value==='kit';
+  dialog.classList.toggle('study-kit',kit);
+  $('study-kit-tools').hidden=!kit;
+  $('study-legend').hidden=!$('study-arrows').checked;
+  $('study-canvas').setAttribute('aria-label',kit?'Animáció mezes kézilabdázókkal':'Taktikai animáció');
+}
+view.onchange=$('study-arrows').onchange=()=>{setLayout();draw();};
 function stop(){
   cancelAnimationFrame(raf);raf=0;last=null;
   $('study-play').textContent='▶︎ Lejátszás';
@@ -73,10 +89,13 @@ function draw(){
   const r=PBMotion.reviewFrame(s,t);
   index=r.index;
   const frame=mode==='quiz'&&t>=limit?{players:r.frame.players,arrows:[]}:r.frame;
-  PBMotion.renderExport(frame,'','',t,s.duration,$('study-canvas'),s.position);
+  if(mode==='learn'&&view.value==='kit'){
+    PBKit.render($('study-canvas'),s,r,{focus:s.position,arrows:$('study-arrows').checked});
+  }else PBMotion.renderExport(frame,'','',t,s.duration,$('study-canvas'),s.position);
   $('study-pos').textContent=positions[s.position]||'';
   $('study-step').textContent=(index+1)+' / '+s.frames.length+' lépés';
-  $('study-note').textContent=mode==='learn'?r.note:'';
+  const hint=s.animationOnly&&!s.duration?'A lejátszáshoz adj hozzá még egy lépést a szerkesztőben.':'';
+  $('study-note').textContent=mode==='learn'?[r.note,hint].filter(Boolean).join(' · '):'';
   $('study-seek').value=s.duration?t*1000/s.duration:0;
   $('study-prev').disabled=t<=0;
   $('study-next').disabled=index>=s.frames.length-1;
@@ -98,7 +117,7 @@ function play(){
   raf=requestAnimationFrame(tick);
 }
 function learn(){
-  stop();mode='learn';answers=[];
+  stop();mode='learn';answers=[];setLayout();
   const s=current;limit=s.duration;t=0;
   for(const id of ['study-tools','study-controls','study-guide','study-seek'])$(id).hidden=false;
   const host=$('study-quiz');host.replaceChildren();
@@ -109,7 +128,7 @@ function learn(){
   draw();
 }
 function ask(replay=false){
-  stop();mode='quiz';
+  stop();mode='quiz';setLayout();
   for(const id of ['study-tools','study-controls','study-guide','study-seek'])$(id).hidden=true;
   const q=current.questions[answers.length];
   limit=current.times[q.step];
@@ -168,9 +187,12 @@ function open(s){
   s.times=[0];
   s.frames.slice(0,-1).forEach(f=>s.times.push(s.times.at(-1)+Math.max(.5,f.duration||2)));
   s.duration=s.times.at(-1);current=s;
-  $('study-tag').textContent=s.preview?'JÁTÉKOSELŐNÉZET · NINCS MENTÉS':'SAJÁT PLAYBOOK';
+  $('study-tag').textContent=s.animationOnly?'PLAYBOOK · ANIMÁCIÓ':s.preview?'JÁTÉKOSELŐNÉZET · NINCS MENTÉS':'SAJÁT PLAYBOOK';
   $('study-title').textContent=s.title+' · '+s.name;
   const tools=$('study-tools');
+  view.value=s.settings?.view||(s.animationOnly?'kit':'board');
+  $('study-arrows').checked=s.settings?.arrows??true;
+  tools.append(field('Nézet',view));
   if(s.switcher)tools.append(field('Változat',s.switcher));
   const options=s.frames[0].players.filter(p=>positions[p.id]).map(p=>[p.id,positions[p.id]]);
   if(!options.some(([id])=>id===s.position))s.position=options[0]?.[0]||'';
@@ -182,7 +204,8 @@ function open(s){
     if(!text)continue;
     const item=el('div');item.append(el('strong',label),el('p',text));guide.append(item);
   }
-  $('study-speed').value='1';learn();dialog.showModal();dialog.scrollTop=0;
+  $('study-speed').value=s.settings?.speed||'1';learn();dialog.showModal();dialog.scrollTop=0;
+  if(s.animationOnly&&s.duration)play();
 }
 $('study-close').onclick=close;
 dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -196,5 +219,5 @@ $('study-3d').onclick=()=>{
     interpolate:PBMotion.animatedPosition,pathPoints:PBMotion.pathPoints});
 };
 window.addEventListener('pagehide',()=>{if(current)current.onClose=null;close();});
-window.PBStudy={open,close,positions,el,btn,select,field,rpc,fmt};
+window.PBStudy={open,close,positions,el,btn,select,field,rpc,fmt,settings};
 })();

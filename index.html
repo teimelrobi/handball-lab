@@ -8831,7 +8831,7 @@ function opponentAnalysisBuildReport(){
 #pb-status{color:var(--green-accent);margin:10px 0;min-height:20px}
 .pb-muted{font-size:13px;color:var(--text-muted);line-height:1.55}
 </style>
-<link href="./playbook-classroom.css?v=1" rel="stylesheet">
+<link href="./playbook-classroom.css?v=2" rel="stylesheet">
 <div id="view-playbook" class="screen"><div class="pb-shell">
 <button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button>
 <h2 class="page-title"><i class="fas fa-book-open"></i> Playbook</h2>
@@ -8863,7 +8863,7 @@ function opponentAnalysisBuildReport(){
 <path d="M82.5 12 A174 174 0 0 0 256.5 186 H343.5 A174 174 0 0 0 517.5 12" fill="#527e87" stroke="#fff" stroke-width="2.5"/>
 <path d="M10 97.8 A261 261 0 0 0 256.5 273 H343.5 A261 261 0 0 0 590 97.8" fill="none" stroke="#fff" stroke-dasharray="9 7" stroke-width="2.5"/>
 <path d="M256 12 V3 H344 V12" fill="none" stroke="#fff" stroke-width="6"/><path d="M256 3 H344" stroke="#b84242" stroke-width="5" stroke-dasharray="11 11"/><path d="M285 215 H315 M290 128 H310" stroke="#fff" stroke-width="2.5"/><g id="pb-drawing"></g></svg>
-<div class="pb-actions"><span id="pb-step-count" class="pb-muted"></span><div id="pb-frames" class="pb-actions" style="margin:0"></div><button id="pb-add-frame" class="pb-button">+ Következő lépés</button><button id="pb-remove-frame" class="pb-button">Lépés törlése</button><button id="pb-play" class="pb-button pb-primary">▶ Animáció</button><button id="pb-video-export" class="pb-button">↓ Animáció videóba</button><button id="pb-compare-open" class="pb-button pb-primary">Mérkőzésvideó + animáció</button><button id="pb-pov-open" class="pb-button pb-primary">3D / Játékosnézet</button></div>
+<div class="pb-actions"><span id="pb-step-count" class="pb-muted"></span><div id="pb-frames" class="pb-actions" style="margin:0"></div><button id="pb-add-frame" class="pb-button">+ Következő lépés</button><button id="pb-remove-frame" class="pb-button">Lépés törlése</button><button id="pb-play" class="pb-button pb-primary">▶ Animáció</button><button id="pb-kit-open" type="button" class="pb-button pb-primary">▶ Mezes animáció</button><button id="pb-video-export" class="pb-button">↓ Animáció videóba</button><button id="pb-compare-open" class="pb-button pb-primary">Mérkőzésvideó + animáció</button><button id="pb-pov-open" class="pb-button pb-primary">3D / Játékosnézet</button></div>
 <details class="pb-item pb-tool" id="pb-question"><summary id="pb-question-label">Taktikai kérdés</summary>
 <p id="pb-question-tip" class="pb-muted"></p>
 <fieldset id="pb-question-fields" class="class-fields">
@@ -8905,7 +8905,7 @@ function opponentAnalysisBuildReport(){
 <div class="pb-grid"><label class="pb-field">Mérkőzésvideó URL<input id="pb-video" type="url" placeholder="https://..."></label><label class="pb-field">Korábbi animáció URL<input id="pb-tacticalVideo" type="url" placeholder="https://..."></label></div>
 <p class="pb-muted">A táblán létrehozott mozgássor a Playbookban menthető és visszajátszható. A videókhoz ebben a verzióban linket lehet csatolni.</p>
 </div></div>
-<dialog id="pb-export-dialog" aria-labelledby="pb-export-title"><div class="pb-export-shell"><h2 id="pb-export-title">Playbook animáció export</h2><p class="pb-muted">Az aktuális változat teljes animációja, Full HD fekvő videó. A fájl helyben készül.</p><label class="pb-field">Formátum<select id="pb-export-format"><option value="auto">Automatikus (MP4 előnyben)</option><option value="mp4">MP4, ha támogatott</option><option value="webm">WebM</option></select></label><canvas id="pb-export-canvas" width="1920" height="1080" style="width:100%;max-height:55dvh;object-fit:contain;background:#101b24"></canvas><video id="pb-export-preview" controls playsinline hidden style="width:100%;max-height:55dvh"></video><p id="pb-export-progress" role="status"></p><div class="pb-actions"><button id="pb-export-start" class="pb-button pb-primary">Videó elkészítése</button><button id="pb-export-cancel" class="pb-button" hidden>Megszakítás</button><a id="pb-export-download" class="pb-button pb-primary" download hidden>↓ Videó letöltése</a><button id="pb-export-close" class="pb-button">Bezárás</button></div></div></dialog>
+<dialog id="pb-export-dialog" aria-labelledby="pb-export-title"><div class="pb-export-shell"><h2 id="pb-export-title">Playbook animáció export</h2><p class="pb-muted">Az aktuális változat teljes animációja, Full HD fekvő videó. A fájl helyben készül.</p><div class="pb-grid"><label class="pb-field">Nézet<select id="pb-export-view"><option value="board">Taktikai rajz</option><option value="kit">Mezes animáció</option></select></label><label class="pb-field">Formátum<select id="pb-export-format"><option value="auto">Automatikus (MP4 előnyben)</option><option value="mp4">MP4, ha támogatott</option><option value="webm">WebM</option></select></label></div><canvas id="pb-export-canvas" width="1920" height="1080" style="width:100%;max-height:55dvh;object-fit:contain;background:#101b24"></canvas><video id="pb-export-preview" controls playsinline hidden style="width:100%;max-height:55dvh"></video><p id="pb-export-progress" role="status"></p><div class="pb-actions"><button id="pb-export-start" class="pb-button pb-primary">Videó elkészítése</button><button id="pb-export-cancel" class="pb-button" hidden>Megszakítás</button><a id="pb-export-download" class="pb-button pb-primary" download hidden>↓ Videó letöltése</a><button id="pb-export-close" class="pb-button">Bezárás</button></div></div></dialog>
 <style>.pb-tool{padding:10px;margin:8px 0}.pb-tool summary{cursor:pointer;font-weight:700}.pb-tool .pb-grid{margin-top:9px}.pb-tool .pb-actions{margin-top:8px}.pb-coaching-tools{display:grid;gap:4px}#pb-export-dialog{background:#101b24;color:#edf5f5;border:1px solid #45606b;border-radius:12px;width:min(1000px,94vw);max-height:94dvh;padding:0;overflow:auto}#pb-export-dialog::backdrop{background:#071019d9}.pb-export-shell{padding:16px;display:grid;gap:10px}#pb-export-dialog [hidden]{display:none!important}</style>
 <dialog id="pb-compare-dialog" aria-labelledby="pb-compare-title" class="pb-review-dialog"><div class="pb-review-shell">
 <div class="pb-review-heading"><div><p class="pb-muted">PLAYBOOK · VIDEÓELEMZÉS</p><h2 id="pb-compare-title"></h2></div><button id="pb-compare-close" class="pb-button">Bezárás ✕</button></div>
@@ -8934,11 +8934,12 @@ function opponentAnalysisBuildReport(){
 <p role="status" class="class-msg" id="class-message"></p>
 <div id="class-panel"></div>
 </div></dialog>
-<script src="./playbook-motion.js?v=1"></script>
+<script src="./playbook-motion.js?v=2"></script>
+<script src="./playbook-kit.js?v=1"></script>
 <script src="./playbook-player-view.js?v=4"></script>
-<script src="./playbook-study.js?v=1"></script>
-<script src="./playbook-classroom.js?v=1"></script>
-<script src="./playbook.js?v=13"></script>
+<script src="./playbook-study.js?v=2"></script>
+<script src="./playbook-classroom.js?v=2"></script>
+<script src="./playbook.js?v=14"></script>
 <div class="screen" id="view-shot-lab" style="padding:10px">
 <div style="display:flex;align-items:center;gap:12px;margin:6px 0 12px;flex-wrap:wrap"><button class="back-btn" onclick="showScreen('view-home')">← Főmenü</button><span id="shot-lab-parent-status" role="status" style="color:var(--text-muted);font-size:13px"></span><a id="shot-lab-video-download" class="pb-button pb-primary" style="display:none" download>↓ Elkészült videó letöltése</a></div>
 <iframe id="shot-lab-frame" title="KéziStat 3D Shot Lab" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" style="border:0;width:100%;height:calc(100dvh - 125px);min-height:450px;background:#0b1116;border-radius:12px" src="about:blank"></iframe>
