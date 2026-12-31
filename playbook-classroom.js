@@ -130,8 +130,9 @@ function suggest(){
 }
 // Resolve the same nested decision points as the editor, on a private copy.
 // Whitelist lesson fields. No raw play record, video link or draft is sent.
-function lessons(play){
-  const p=copy(play);validate(p);
+function lessons(play,animationOnly=false){
+  const p=copy(play);
+  if(!animationOnly)validate(p);
   const list=[{...p.baseVariant,id:'base',number:1,frames:p.frames},...(p.variants||[])];
   const byId=new Map(list.map(v=>[v.id,v]));
   function path(v){
@@ -144,7 +145,7 @@ function lessons(play){
   return list.map(v=>{
     const questions=[];
     const frames=path(v).map((f,step)=>{
-      if(f.quiz)questions.push({...f.quiz,step});
+      if(f.quiz&&!animationOnly)questions.push({...f.quiz,step});
       return {players:f.players,arrows:f.arrows,feints:f.feints,screens:f.screens,timings:f.timings,
         coachingMarks:f.coachingMarks,note:f.note||'',duration:PBMotion.clamp(Number(f.duration)||2,.5,15)};
     });
@@ -153,13 +154,13 @@ function lessons(play){
     return {name:'V'+v.number+' · '+(v.name||'Alapváltozat'),guide,frames,questions};
   });
 }
-function preview(p,id='base'){
+function preview(p,id='base',animationOnly=false){
   try{
-    const variants=lessons(p);
-    function show(i,position){
+    const variants=lessons(p,animationOnly);
+    function show(i,position,settings){
       const v=variants[i],switcher=select(variants.map((x,j)=>[j,x.name]),i,'Változat');
-      switcher.onchange=()=>show(Number(switcher.value),$('study-tools').querySelector('select[aria-label=Poszt]')?.value);
-      PBStudy.open({...v,title:p.name||'Új mozgás',switcher,position:position||'a3',preview:true,
+      switcher.onchange=()=>show(Number(switcher.value),$('study-tools').querySelector('select[aria-label=Poszt]')?.value,PBStudy.settings());
+      PBStudy.open({...v,title:p.name||'Új mozgás',switcher,position:position||'a3',preview:true,animationOnly,settings,
         submit:async answers=>({score:v.questions.filter((q,j)=>q.correct===answers[j]).length,total:v.questions.length,details:v.questions})});
     }
     show(id==='base'?0:1+p.variants.findIndex(v=>v.id===id));
@@ -328,6 +329,7 @@ function init(api){
     app.stop();app.collect();delete app.frame().quiz;app.dirty();app.render();
   };
   $('pb-study-preview').onclick=()=>{app.stop();app.collect();const {draft,variantId}=app.current();preview(draft,variantId);};
+  $('pb-kit-open').onclick=()=>{app.stop();app.collect();const {draft,variantId}=app.current();preview(draft,variantId,true);};
   $('pb-coach').onclick=()=>coach();
   $('class-close').onclick=()=>$('pb-class').close();
   $('class-team').onchange=e=>{team=e.target.value;selected='';render();};

@@ -495,7 +495,18 @@ window.addEventListener('pagehide',closeComparison);
 let exportSnapshot=null,exportSession=null,exportURL='';
 function exportStatus(s){$('pb-export-progress').textContent=s;}
 function clearExportURL(){if(exportURL)URL.revokeObjectURL(exportURL);exportURL='';const v=$('pb-export-preview');v.pause();v.removeAttribute('src');v.load();v.hidden=true;const a=$('pb-export-download');a.removeAttribute('href');a.hidden=true;}
-function exportLock(on){$('pb-export-start').disabled=on;$('pb-export-format').disabled=on;$('pb-export-cancel').hidden=!on;}
+function exportLock(on){$('pb-export-start').disabled=on;$('pb-export-format').disabled=on;$('pb-export-view').disabled=on;$('pb-export-cancel').hidden=!on;}
+function drawRecording(snap,time){
+ const result=reviewFrame(snap,time);
+ if(snap.view==='kit')window.PBKit.recording($('pb-export-canvas'),snap,result,time);
+ else renderExport(result.frame,snap.title,snap.variantName,time,snap.duration);
+}
+function previewRecording(){
+ if(!exportSnapshot||exportSession)return;
+ clearExportURL();exportSnapshot.view=$('pb-export-view').value;
+ drawRecording(exportSnapshot,0);exportStatus('Válassz nézetet és formátumot, majd indítsd a rögzítést.');
+}
+$('pb-export-view').onchange=previewRecording;
 function cancelVideoExport(){const x=exportSession;if(!x)return;x.cancelled=true;x.clean();try{if(x.rec.state!=='inactive')x.rec.stop();}catch(e){}exportStatus('Videórögzítés megszakítva.');}
 function closeVideoExport(){
  const dlg=$('pb-export-dialog');if(!dlg||!dlg.open&&!exportSnapshot)return;
@@ -505,7 +516,7 @@ function openVideoExport(){
  if(!draft||busy)return;stop();collect();if(activeFrames().length<2){message('Videóhoz legalább két lépés szükséges.');return;}
  try{ensureScope();closeVideoExport();const frames=clone(activeFrames()),duration=frames.slice(0,-1).reduce((s,f)=>s+Math.max(.5,f.duration||2),0);
  if(duration>300){message('Egy videó legfeljebb 300 másodperc. Válassz rövidebb változatot.');return;}
- exportSnapshot={frames,title:draft.name,variantName:variant().name,duration};$('pb-export-dialog').showModal();renderExport(frames[0],exportSnapshot.title,exportSnapshot.variantName,0,duration);exportStatus('Válassz formátumot, majd indítsd a rögzítést.');}catch(e){message('Export: '+errorMessage(e));}
+ exportSnapshot={frames,title:draft.name,variantName:variant().name,duration};$('pb-export-dialog').showModal();previewRecording();}catch(e){message('Export: '+errorMessage(e));}
 }
 function startVideoExport(){
  if(!exportSnapshot||exportSession)return;const cv=$('pb-export-canvas'),choice=$('pb-export-format').value,snap=exportSnapshot;
@@ -520,14 +531,12 @@ function startVideoExport(){
   rec.onerror=()=>{x.cancelled=true;x.clean();exportStatus('Videórögzítési hiba. Próbálj rövidebb animációt vagy más formátumot.');};
   rec.onstop=()=>{if(exportSession!==x||x.cancelled)return;const mime=(rec.mimeType||chunks[0]?.type||'').split(';')[0];x.clean();if(!chunks.length||!['video/mp4','video/webm'].includes(mime)){exportStatus('Nem keletkezett videó.');return;}
    const blob=new Blob(chunks,{type:mime}),ext=mime==='video/mp4'?'mp4':'webm';if(!blob.size){exportStatus('Üres fájl.');return;}exportURL=URL.createObjectURL(blob);const a=$('pb-export-download'),v=$('pb-export-preview');a.href=exportURL;a.download=('playbook-'+(snap.title||'mozgas')+'-'+(snap.variantName||'alap')).replace(/[^\p{L}\p{N}-]+/gu,'-').slice(0,100)+'.'+ext;a.hidden=false;v.src=exportURL;v.hidden=false;exportStatus('Elkészült: '+ext.toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MB.');};
-  const frames=snap.frames;let start=null;
-  function tick(now){if(exportSession!==x)return;try{if(start===null)start=now;let time=Math.min(snap.duration,(now-start)/1000),remain=time,i=0;
-   while(i<frames.length-1&&remain>=Math.max(.5,frames[i].duration||2)){remain-=Math.max(.5,frames[i].duration||2);i++;}
-   const f=i>=frames.length-1?frames.at(-1):animationFrame(frames[i],frames[i+1],clamp(remain/Math.max(.5,frames[i].duration||2),0,1));
-   renderExport(f,snap.title,snap.variantName,time,snap.duration);exportStatus('Rögzítés: '+Math.round(100*time/snap.duration)+'% · maradj ezen a lapon.');
+  let start=null;
+  function tick(now){if(exportSession!==x)return;try{if(start===null)start=now;const time=Math.min(snap.duration,(now-start)/1000);
+   drawRecording(snap,time);exportStatus('Rögzítés: '+Math.round(100*time/snap.duration)+'% · maradj ezen a lapon.');
    if(time>=snap.duration){x.timer=setTimeout(()=>{if(exportSession===x&&rec.state==='recording')rec.stop();},450);return;}x.raf=requestAnimationFrame(tick);
   }catch(e){cancelVideoExport();exportStatus('Exportálási hiba: '+errorMessage(e));}}
-  renderExport(frames[0],snap.title,snap.variantName,0,snap.duration);rec.start(250);x.raf=requestAnimationFrame(tick);
+  drawRecording(snap,0);rec.start(250);x.raf=requestAnimationFrame(tick);
  }catch(e){if(exportSession)cancelVideoExport();else if(stream)stream.getTracks().forEach(t=>t.stop());exportLock(false);exportStatus(errorMessage(e));}
 }
 $('pb-video-export').onclick=openVideoExport;$('pb-export-start').onclick=startVideoExport;$('pb-export-cancel').onclick=cancelVideoExport;$('pb-export-close').onclick=closeVideoExport;$('pb-export-dialog').addEventListener('cancel',e=>{e.preventDefault();closeVideoExport();});

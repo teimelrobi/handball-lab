@@ -45,13 +45,15 @@ function along(pts,t){
  for(let i=0;i<lengths.length;i++){if(rem<=lengths[i]||i===lengths.length-1)return mix(pts[i],pts[i+1],lengths[i]?clamp(rem/lengths[i],0,1):0);rem-=lengths[i];}
  return pts[0];
 }
-function routePosition(a,b,p,q,u){
- u=timedProgress(a,p.id,u);
- const route=activePath(a,p);if(!route||distance(p,q)<.1)return mix(p,q,u);
+function routePoints(a,p,q){
+ const route=activePath(a,p);if(!route||distance(p,q)<.1)return [p,q];
  const pts=pathPoints(route),first=pts[0],last=pts.at(-1);
  // Match the exact authored starting and ending player positions while retaining the curve.
- const adjusted=pts.map((v,i)=>{const t=i/(pts.length-1);return {x:v.x+(p.x-first.x)*(1-t)+(q.x-last.x)*t,y:v.y+(p.y-first.y)*(1-t)+(q.y-last.y)*t};});
- return along(adjusted,u);
+ return pts.map((v,i)=>{const t=i/(pts.length-1);return {x:v.x+(p.x-first.x)*(1-t)+(q.x-last.x)*t,y:v.y+(p.y-first.y)*(1-t)+(q.y-last.y)*t};});
+}
+function routePosition(a,b,p,q,u){
+ const pts=routePoints(a,p,q),t=timedProgress(a,p.id,u);
+ return pts.length===2?mix(p,q,t):along(pts,t);
 }
 function feintDirection(f,id){return (f.feints||[]).find(m=>m&&m.playerId===id)?.direction;}
 const markTypes={dribble:'Labdavezetés',jump:'Felugrás',gap:'Területnyitás',switch:'Védőváltás',fake:'Lövőcsel',facing:'Testirány'};
@@ -92,5 +94,5 @@ function renderExport(f,title,variantName,elapsed,total,cv=$('pb-export-canvas')
  c.restore();if(focus!==null)return;c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle='#a5bdbd';c.font='500 24px system-ui';c.fillText(elapsed.toFixed(1)+' / '+total.toFixed(1)+' mp',52,H-32);c.fillStyle='#32454d';c.fillRect(300,H-48,W-355,12);c.fillStyle='#5be5a8';c.fillRect(300,H-48,(W-355)*clamp(elapsed/Math.max(.01,total),0,1),12);
 }
 
-window.PBMotion={clamp,distance,mix,pointsOf,smooth,pathPoints,pathD,setPoints,isPass,isBallPath,boundPlayer,bindArrow,activePath,ballOwner,carryBall,animatedPosition,along,routePosition,feintDirection,markTypes,timedProgress,animationFrame,markGeometry,reviewFrame,renderExport};
+window.PBMotion={clamp,distance,mix,pointsOf,smooth,pathPoints,pathD,setPoints,isPass,isBallPath,boundPlayer,bindArrow,activePath,ballOwner,carryBall,animatedPosition,along,routePoints,routePosition,feintDirection,markTypes,timedProgress,animationFrame,markGeometry,reviewFrame,renderExport};
 })();

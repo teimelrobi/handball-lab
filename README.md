@@ -4,6 +4,14 @@ Kézilabda mérkőzés-statisztika, videóelemzés és edzői dashboard.
 
 PWA frontend. A felhőadatokat a Supabase kezeli.
 
+## Playbook – Mezes animáció
+
+Nyiss meg egy táblán rajzolt figurát, és a pálya alatt válaszd a **▶ Mezes animáció** gombot. Új figuránál rajzolj futást vagy passzt, majd a **+ Következő lépés** gombbal állítsd be a véghelyzetet. Egyetlen lépésnél állóképet látsz.
+
+A mezen a poszt jele látszik. A futásokat folytonos, a passzokat szaggatott világoskék nyíl követi, a lövést piros jelzi. A **Nyilak** kapcsolóval a jelölések elrejthetők. A nézetváltás megtartja a lejátszás időpontját, így ugyanazt a helyzetet a taktikai táblán is megnézheted.
+
+A játékosok a kiadott figurák **Nézet** menüjében választhatják a mezes lejátszást. A taktikai teszt a rajzon fut. Videó készítéséhez a szerkesztőben az **Animáció videóba → Nézet → Mezes animáció** útvonalat használd. A fájl a böngészőben készül a kiválasztott változatból.
+
 ## Mozgáskereső a Videóvágóban
 
 1. Ments el egy 2–45 másodperces támadást. Kezdetnek válassz 5–12 másodperc folyamatos játékot egy kameraállásból.
